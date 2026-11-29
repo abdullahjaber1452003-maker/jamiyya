@@ -22,40 +22,173 @@
       background-color: #f8fafc;
       color: #0f172a;
       -webkit-tap-highlight-color: transparent;
-      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+      padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+      transition: background-color 0.25s ease, color 0.25s ease;
     }
     @media (min-width: 640px) {
       body { padding-bottom: 3.5rem; }
     }
-    /* Prevent iOS Safari from auto-zooming when tapping inputs or selects */
     @media (max-width: 767px) {
-      input, select, textarea {
-        font-size: 16px !important;
-      }
+      input, select, textarea { font-size: 16px !important; }
     }
     .num-font {
       font-family: 'Inter', 'Cairo', sans-serif;
       font-variant-numeric: tabular-nums;
     }
     .tab-active {
-      background-color: #059669;
-      color: #ffffff;
-      box-shadow: 0 2px 8px rgba(5, 150, 105, 0.25);
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff !important;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
     }
     .modal-backdrop {
-      background: rgba(15, 23, 42, 0.55);
-      backdrop-filter: blur(3px);
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(6px);
     }
     @keyframes fadeIn {
       from { opacity: 0; transform: translateY(6px); }
       to { opacity: 1; transform: translateY(0); }
     }
-    .animate-fade {
-      animation: fadeIn 0.2s ease-out;
+    .animate-fade { animation: fadeIn 0.2s ease-out; }
+
+    /* PRO DARK MODE (Design 2 — Obsidian Navy + Frosted Glass + Gold) */
+    body.theme-dark {
+      background: radial-gradient(circle at 15% 0%, rgba(16, 185, 129, 0.14), transparent 40%),
+                  radial-gradient(circle at 85% 10%, rgba(245, 158, 11, 0.09), transparent 38%),
+                  #070d19;
+      color: #f1f5f9;
+    }
+    body.theme-dark header {
+      background: rgba(11, 17, 32, 0.86) !important;
+      border-color: rgba(148, 163, 184, 0.14) !important;
+      backdrop-filter: blur(16px);
+    }
+    body.theme-dark .bg-white,
+    body.theme-dark .bg-white\/95 {
+      background-color: rgba(19, 28, 49, 0.82) !important;
+      border-color: rgba(148, 163, 184, 0.14) !important;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+    }
+    body.theme-dark .bg-slate-50,
+    body.theme-dark .bg-slate-50\/80,
+    body.theme-dark .bg-slate-50\/60 {
+      background-color: rgba(15, 23, 42, 0.72) !important;
+      border-color: rgba(148, 163, 184, 0.14) !important;
+    }
+    body.theme-dark .bg-slate-100 {
+      background-color: rgba(30, 41, 59, 0.85) !important;
+      border-color: rgba(148, 163, 184, 0.16) !important;
+    }
+    body.theme-dark .hover\:bg-slate-50:hover,
+    body.theme-dark .hover\:bg-slate-100:hover,
+    body.theme-dark .hover\:bg-slate-200:hover,
+    body.theme-dark .hover\:bg-slate-200\/80:hover {
+      background-color: rgba(51, 65, 85, 0.65) !important;
+    }
+    body.theme-dark .text-slate-900,
+    body.theme-dark .text-slate-800 {
+      color: #f8fafc !important;
+    }
+    body.theme-dark .text-slate-700,
+    body.theme-dark .text-slate-600 {
+      color: #cbd5e1 !important;
+    }
+    body.theme-dark .text-slate-500,
+    body.theme-dark .text-slate-400 {
+      color: #94a3b8 !important;
+    }
+    body.theme-dark .border-slate-100,
+    body.theme-dark .border-slate-200,
+    body.theme-dark .border-slate-200\/80,
+    body.theme-dark .border-slate-200\/70,
+    body.theme-dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+      border-color: rgba(148, 163, 184, 0.13) !important;
+    }
+    body.theme-dark input,
+    body.theme-dark select,
+    body.theme-dark textarea {
+      background-color: rgba(15, 23, 42, 0.9) !important;
+      color: #f8fafc !important;
+      border-color: rgba(148, 163, 184, 0.22) !important;
+    }
+    body.theme-dark #kpiPot {
+      color: #fbbf24 !important;
+      text-shadow: 0 0 18px rgba(251, 191, 36, 0.28);
+    }
+    body.theme-dark #kpiCollected {
+      color: #34d399 !important;
+    }
+    body.theme-dark #recipientBox {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.18) 0%, rgba(19, 28, 49, 0.92) 55%, rgba(245, 158, 11, 0.15) 100%) !important;
+      border: 1px solid rgba(52, 211, 153, 0.32) !important;
+      box-shadow: 0 10px 30px rgba(16, 185, 129, 0.12);
+    }
+    body.theme-dark #recipientBox .text-emerald-800 {
+      color: #34d399 !important;
+    }
+    body.theme-dark #progressBar {
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.55);
+    }
+    body.theme-dark .bg-emerald-50,
+    body.theme-dark .bg-emerald-50\/70 {
+      background-color: rgba(16, 185, 129, 0.14) !important;
+      border-color: rgba(16, 185, 129, 0.3) !important;
+    }
+    body.theme-dark .text-emerald-800,
+    body.theme-dark .text-emerald-700 {
+      color: #34d399 !important;
+    }
+    body.theme-dark .bg-amber-50,
+    body.theme-dark .bg-amber-50\/90,
+    body.theme-dark .bg-amber-50\/80 {
+      background-color: rgba(245, 158, 11, 0.13) !important;
+      border-color: rgba(245, 158, 11, 0.32) !important;
+    }
+    body.theme-dark .text-amber-950,
+    body.theme-dark .text-amber-900,
+    body.theme-dark .text-amber-800,
+    body.theme-dark .text-amber-700 {
+      color: #fcd34d !important;
+    }
+    body.theme-dark .bg-sky-50,
+    body.theme-dark .bg-sky-50\/80 {
+      background-color: rgba(56, 189, 248, 0.13) !important;
+      border-color: rgba(56, 189, 248, 0.28) !important;
+    }
+    body.theme-dark .text-sky-900,
+    body.theme-dark .text-sky-800,
+    body.theme-dark .text-sky-700 {
+      color: #7dd3fc !important;
+    }
+    body.theme-dark .bg-indigo-50 {
+      background-color: rgba(129, 140, 248, 0.15) !important;
+      border-color: rgba(129, 140, 248, 0.3) !important;
+    }
+    body.theme-dark .text-indigo-700 {
+      color: #a5b4fc !important;
+    }
+    body.theme-dark .bg-purple-50 {
+      background-color: rgba(192, 132, 252, 0.15) !important;
+      border-color: rgba(192, 132, 252, 0.3) !important;
+    }
+    body.theme-dark .text-purple-700 {
+      color: #d8b4fe !important;
+    }
+    body.theme-dark .bg-rose-50 {
+      background-color: rgba(244, 63, 94, 0.14) !important;
+      border-color: rgba(244, 63, 94, 0.32) !important;
+    }
+    body.theme-dark .text-rose-900,
+    body.theme-dark .text-rose-700 {
+      color: #fda4af !important;
+    }
+    body.theme-dark #mobileBottomNav {
+      background: rgba(11, 17, 32, 0.9) !important;
+      border: 1px solid rgba(148, 163, 184, 0.18) !important;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
     }
   </style>
 </head>
-<body class="min-h-screen">
+<body class="min-h-screen theme-dark">
 
   <!-- Top Header (Adapts automatically: 2-row compact on Phone, 1-row on iPad & iMac) -->
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
@@ -70,7 +203,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 num-font">v3.6</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v4.0</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -78,6 +211,9 @@
 
         <!-- Quick Actions visible on Phone top-right, hidden on md+ (shown in right group) -->
         <div class="flex items-center gap-1.5 md:hidden shrink-0">
+          <button id="btnToggleThemeMobile" type="button" title="تبديل الوضع الداكن/الفاتح" class="p-2 rounded-xl border border-slate-200 bg-white text-amber-400">
+            <i data-lucide="sun-moon" class="w-4 h-4"></i>
+          </button>
           <button id="btnOpenNotifMobile" type="button" title="الإشعارات والتذكيرات" class="relative p-2 rounded-xl border border-slate-200 bg-white text-slate-700">
             <i data-lucide="bell" class="w-4 h-4"></i>
             <span id="notifBadgeMobile" class="hidden absolute -top-1 -left-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center num-font">0</span>
@@ -97,6 +233,10 @@
       <div class="flex items-center gap-1.5 sm:gap-2 w-full md:w-auto">
         <select id="jamiyyaSelector" aria-label="اختيار الجمعية" class="flex-1 md:flex-none min-w-0 text-sm font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-800 rounded-xl px-2.5 py-2 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 md:w-52 lg:w-60 truncate">
         </select>
+
+        <button id="btnToggleTheme" type="button" title="تبديل الوضع الداكن/الفاتح" class="hidden md:inline-flex items-center justify-center p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-amber-400 transition shrink-0">
+          <i data-lucide="sun-moon" class="w-4 h-4"></i>
+        </button>
 
         <button id="btnOpenNotif" type="button" title="الإشعارات وتذكير المتأخرين" class="hidden md:inline-flex relative items-center justify-center p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition shrink-0">
           <i data-lucide="bell" class="w-4 h-4"></i>
@@ -410,8 +550,8 @@
     </section>
   </main>
 
-  <!-- Mobile Bottom Navigation Bar (Phone only < 640px) -->
-  <nav class="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-2 pt-1.5" style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom));" aria-label="التنقل السفلي">
+  <!-- Mobile Floating Translucent Bottom Navigation Bar (Phone only < 640px) -->
+  <nav id="mobileBottomNav" class="sm:hidden fixed bottom-3 inset-x-3 z-30 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl px-2 py-1.5 shadow-xl" aria-label="التنقل السفلي">
     <div class="grid grid-cols-3 gap-1">
       <button type="button" data-tab="dashboard" class="tab-btn tab-active py-2 px-1 rounded-xl text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 transition">
         <i data-lucide="calendar-check" class="w-4 h-4"></i>
@@ -1672,8 +1812,16 @@
           const cad = getCadenceDetails(jam, mIdx, s);
           const waUrl = buildWhatsAppLink(s.phone, cad.waMsg);
 
+          const initials = (s.name || 'م').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('');
+          const avatarBg = info.status === 'paid'
+            ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40'
+            : (info.status === 'partial'
+                ? 'bg-amber-500/20 text-amber-400 border-amber-500/40'
+                : 'bg-slate-500/20 text-slate-300 border-slate-500/30');
+
           return `
-            <div data-open-pay="${escapeHtml(s.id)}" class="py-3 px-2 -mx-2 rounded-xl hover:bg-slate-50 cursor-pointer flex items-center justify-between gap-2.5 transition">
+            <div data-open-pay="${escapeHtml(s.id)}" class="py-3 px-2.5 -mx-1 rounded-2xl hover:bg-slate-50 cursor-pointer flex items-center justify-between gap-2.5 transition">
+              <div class="w-9 h-9 rounded-full border flex items-center justify-center font-extrabold text-xs shrink-0 ${avatarBg}">${escapeHtml(initials)}</div>
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <span class="font-bold text-sm text-slate-900 truncate">${escapeHtml(s.name)}</span>
@@ -3142,6 +3290,29 @@
           } catch (e) {}
         }, 45000);
       }
+
+      // Pro Dark / Light Theme Persistence (Default: Pro Dark Mode — Design 2)
+      const THEME_KEY = 'jamiyya_theme_v4';
+      function applyTheme(t) {
+        const isDark = t !== 'light';
+        document.body.classList.toggle('theme-dark', isDark);
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', isDark ? '#070d19' : '#059669');
+      }
+      try {
+        applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
+      } catch (e) {
+        applyTheme('dark');
+      }
+      function toggleTheme() {
+        const next = document.body.classList.contains('theme-dark') ? 'light' : 'dark';
+        applyTheme(next);
+        try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+      }
+      const tBtn = document.getElementById('btnToggleTheme');
+      const tBtnMob = document.getElementById('btnToggleThemeMobile');
+      if (tBtn) tBtn.addEventListener('click', toggleTheme);
+      if (tBtnMob) tBtnMob.addEventListener('click', toggleTheme);
 
       initApp();
       startLivePolling();
