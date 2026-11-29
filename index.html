@@ -70,7 +70,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 num-font">v3.3</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 num-font">v3.4</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -1152,60 +1152,97 @@
         const plan = share.payPlan || 'monthly';
         const info = getPaymentInfo(jam, mIdx, share);
         const now = new Date();
-        const todayStr = now.toISOString().slice(0, 10);
         const dayOfMonth = now.getDate();
         const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-        const paidToday = info.logs.some(l => l.date === todayStr);
+        const isFuture = isMonthInFuture(jam.startMonth, mIdx);
+        const effectiveDay = isFuture ? 0 : Math.min(30, dayOfMonth);
 
         if (plan === 'daily') {
           const dailyAmt = Math.round((info.due / 30) * 100) / 100;
+          const daysCovered = dailyAmt > 0 ? Math.min(30, Math.floor((info.paidAmount + 0.0001) / dailyAmt)) : 0;
           const hoursLeft = Math.max(1, 23 - now.getHours());
-          const statusLine = info.status === 'paid'
-            ? 'أتمّ دفعات الشهر بالكامل ✓'
-            : (paidToday
-                ? `دفع اليوم ✓ • الدفعة اليومية: ${formatMoney(dailyAmt, jam.currency)}`
-                : `دفعة يومية: ${formatMoney(dailyAmt, jam.currency)} • متبقي ${hoursLeft} ساعة لنهاية اليوم`);
+          const isCoveredNow = info.status === 'paid' || isFuture || daysCovered >= effectiveDay;
+          const aheadDays = Math.max(0, daysCovered - effectiveDay);
+          const expectedByNow = Math.min(info.due, Math.round(effectiveDay * dailyAmt * 100) / 100);
+          const dueNow = Math.max(0, Math.round((expectedByNow - info.paidAmount) * 100) / 100);
+          const nextDueAmt = dueNow > 0 ? Math.min(info.remaining, dueNow) : Math.min(info.remaining, dailyAmt);
+
+          let statusLine = '';
+          if (info.status === 'paid') {
+            statusLine = 'أتمّ دفعات الشهر بالكامل (30/30 يوم) ✓';
+          } else if (isFuture) {
+            statusLine = daysCovered > 0
+              ? `مغطّي ${daysCovered} يوم مسبقاً ✓ • الدفعة اليومية: ${formatMoney(dailyAmt, jam.currency)}`
+              : `دفعة يومية: ${formatMoney(dailyAmt, jam.currency)} • لم يبدأ الشهر بعد`;
+          } else if (daysCovered >= effectiveDay) {
+            statusLine = aheadDays > 0
+              ? `مغطّي ${daysCovered} يوم (سابق بـ ${aheadDays} يوم) ✓ • لا استحقاق اليوم`
+              : `مغطّي حتى اليوم (${daysCovered}/30 يوم) ✓`;
+          } else {
+            statusLine = `مغطّي ${daysCovered}/30 يوم • مطلوب الآن ${formatMoney(nextDueAmt, jam.currency)} (متبقي ${hoursLeft} ساعة لليوم)`;
+          }
+
           const waMsg = info.status === 'paid'
             ? `السلام عليكم ${share.name}، يعطيك العافية، أتممت كامل قسط «${jam.name}» عن شهر ${getMonthLabel(jam.startMonth, mIdx)} ✓.`
-            : `السلام عليكم ${share.name}، تذكير بالدفعة اليومية في «${jam.name}» بقيمة ${formatMoney(dailyAmt, jam.currency)} (معك حتى نهاية اليوم). المدفوع حتى الآن ${formatMoney(info.paidAmount, jam.currency)} والمتبقي من الشهر ${formatMoney(info.remaining, jam.currency)}.`;
+            : (isCoveredNow
+                ? `السلام عليكم ${share.name}، يعطيك العافية! أنت مغطّي ${daysCovered} يوم في «${jam.name}» بمجموع ${formatMoney(info.paidAmount, jam.currency)}، والمتبقي من الشهر ${formatMoney(info.remaining, jam.currency)}.`
+                : `السلام عليكم ${share.name}، تذكير بالدفعة اليومية في «${jam.name}»: مغطّي حتى الآن ${daysCovered} يوم، والمطلوب الآن ${formatMoney(nextDueAmt, jam.currency)} (معك حتى نهاية اليوم). المتبقي من الشهر ${formatMoney(info.remaining, jam.currency)}.`);
+
           return {
             plan,
             label: 'يومي',
             badgeCls: 'bg-sky-50 text-sky-700 border-sky-200',
-            installmentAmt: Math.min(info.remaining, dailyAmt),
+            installmentAmt: nextDueAmt,
             rawInstallment: dailyAmt,
             statusLine,
             waMsg,
-            isUrgent: info.status !== 'paid' && !paidToday
+            isUrgent: !isCoveredNow
           };
         }
 
         if (plan === 'weekly') {
           const weeklyAmt = Math.round((info.due / 4) * 100) / 100;
-          const weekNum = Math.min(4, Math.ceil(dayOfMonth / 7));
-          const weekEndDay = Math.min(daysInMonth, weekNum * 7);
+          const weeksCovered = weeklyAmt > 0 ? Math.min(4, Math.floor((info.paidAmount + 0.0001) / weeklyAmt)) : 0;
+          const weekNum = isFuture ? 0 : Math.min(4, Math.ceil(dayOfMonth / 7));
+          const weekEndDay = Math.min(daysInMonth, Math.max(1, weekNum) * 7);
           const daysLeftInWeek = Math.max(0, weekEndDay - dayOfMonth);
-          const expectedByWeek = Math.round(weekNum * weeklyAmt * 100) / 100;
-          const weekCovered = info.paidAmount >= expectedByWeek;
+          const isCoveredNow = info.status === 'paid' || isFuture || weeksCovered >= weekNum;
+          const nextWeek = Math.min(4, weeksCovered + 1);
+          const nextWeekEndDay = Math.min(daysInMonth, nextWeek * 7);
+          const daysUntilNextWeek = Math.max(1, nextWeekEndDay - dayOfMonth);
+          const expectedByWeek = Math.min(info.due, Math.round(weekNum * weeklyAmt * 100) / 100);
           const dueThisWeek = Math.max(0, Math.round((expectedByWeek - info.paidAmount) * 100) / 100);
-          const daysText = daysLeftInWeek === 0 ? 'اليوم آخر يوم للدفعة الأسبوعية' : (daysLeftInWeek === 1 ? 'متبقي يوم واحد' : `متبقي ${daysLeftInWeek} أيام`);
-          const statusLine = info.status === 'paid'
-            ? 'أتمّ دفعات الشهر بالكامل ✓'
-            : (weekCovered
-                ? `الأسبوع ${weekNum} مدفوع ✓ • الدفعة الأسبوعية: ${formatMoney(weeklyAmt, jam.currency)}`
-                : `الأسبوع ${weekNum}: ${formatMoney(dueThisWeek || weeklyAmt, jam.currency)} • ${daysText}`);
+          const nextPayAmt = dueThisWeek > 0 ? Math.min(info.remaining, dueThisWeek) : Math.min(info.remaining, weeklyAmt);
+          const daysText = daysLeftInWeek === 0 ? 'اليوم آخر يوم للأسبوع' : (daysLeftInWeek === 1 ? 'متبقي يوم واحد' : `متبقي ${daysLeftInWeek} أيام`);
+
+          let statusLine = '';
+          if (info.status === 'paid') {
+            statusLine = 'أتمّ دفعات الشهر بالكامل (4/4 أسابيع) ✓';
+          } else if (isFuture) {
+            statusLine = weeksCovered > 0
+              ? `أنجز ${weeksCovered}/4 أسابيع مسبقاً ✓ • الدفعة الأسبوعية: ${formatMoney(weeklyAmt, jam.currency)}`
+              : `دفعة أسبوعية: ${formatMoney(weeklyAmt, jam.currency)} • لم يبدأ الشهر بعد`;
+          } else if (weeksCovered >= weekNum) {
+            statusLine = `أنجز ${weeksCovered}/4 أسابيع ✓ • مهلة ${daysUntilNextWeek} يوم للأسبوع ${nextWeek}`;
+          } else {
+            statusLine = `أنجز ${weeksCovered}/4 أسابيع • متبقي ${formatMoney(nextPayAmt, jam.currency)} لإكمال الأسبوع ${weekNum} (${daysText})`;
+          }
+
           const waMsg = info.status === 'paid'
             ? `السلام عليكم ${share.name}، يعطيك العافية، أتممت كامل قسط «${jam.name}» عن شهر ${getMonthLabel(jam.startMonth, mIdx)} ✓.`
-            : `السلام عليكم ${share.name}، تذكير بالدفعة الأسبوعية (الأسبوع ${weekNum}) في «${jam.name}» بقيمة ${formatMoney(dueThisWeek || weeklyAmt, jam.currency)} — ${daysText} لموعد الدفعة. المدفوع حتى الآن ${formatMoney(info.paidAmount, jam.currency)} من ${formatMoney(info.due, jam.currency)}.`;
+            : (isCoveredNow
+                ? `السلام عليكم ${share.name}، يعطيك العافية! أنجزت ${weeksCovered} من 4 أسابيع في «${jam.name}» بمجموع ${formatMoney(info.paidAmount, jam.currency)}، ومعك مهلة ${daysUntilNextWeek} يوم للدفعة القادمة (الأسبوع ${nextWeek}).`
+                : `السلام عليكم ${share.name}، تذكير بالدفعة الأسبوعية (الأسبوع ${weekNum}) في «${jam.name}»: متبقي ${formatMoney(nextPayAmt, jam.currency)} لإكمال هذا الأسبوع — ${daysText}. المدفوع حتى الآن ${formatMoney(info.paidAmount, jam.currency)} من ${formatMoney(info.due, jam.currency)}.`);
+
           return {
             plan,
             label: 'أسبوعي',
             badgeCls: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-            installmentAmt: Math.min(info.remaining, dueThisWeek || weeklyAmt),
+            installmentAmt: nextPayAmt,
             rawInstallment: weeklyAmt,
             statusLine,
             waMsg,
-            isUrgent: info.status !== 'paid' && !weekCovered && daysLeftInWeek <= 3
+            isUrgent: !isCoveredNow && daysLeftInWeek <= 3
           };
         }
 
