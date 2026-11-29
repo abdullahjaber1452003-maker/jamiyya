@@ -70,7 +70,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 num-font">v3.5</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 num-font">v3.6</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -351,9 +351,19 @@
             <label class="block text-xs font-bold text-slate-700 mb-1">اسم الجمعية</label>
             <input id="editJamName" type="text" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
           </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">شهر بداية الجمعية</label>
-            <input id="editStartMonth" type="month" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl num-font focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <div class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">نظام الدورة (تقسيم الأسابيع)</label>
+              <select id="editCycleMode" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="28days">دورة 28 يوم — 4 أسابيع متتالية (قوس بقوس)</option>
+                <option value="calendar">شهر ميلادي تقليدي (1 إلى آخر الشهر)</option>
+              </select>
+            </div>
+            <div>
+              <label id="editStartLabel" class="block text-xs font-bold text-slate-700 mb-1">تاريخ بداية أول دورة</label>
+              <input id="editStartMonth" type="month" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl num-font focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <input id="editStartDate" type="date" class="hidden w-full px-3 py-2 text-sm border border-slate-200 rounded-xl num-font focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div>
@@ -732,9 +742,17 @@
             <input id="newTotalShares" type="number" min="2" max="36" value="10" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl num-font focus:outline-none focus:ring-2 focus:ring-emerald-500" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">شهر البداية</label>
-            <input id="newStartMonth" type="month" value="2026-12" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl num-font focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <label class="block text-xs font-bold text-slate-700 mb-1">نظام الدورة</label>
+            <select id="newCycleMode" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="28days">28 يوم (4 أسابيع قوس بقوس)</option>
+              <option value="calendar">شهر ميلادي تقليدي</option>
+            </select>
           </div>
+        </div>
+        <div>
+          <label id="newStartLabel" class="block text-xs font-bold text-slate-700 mb-1">تاريخ بداية أول دورة</label>
+          <input id="newStartDate" type="date" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl num-font focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input id="newStartMonth" type="month" value="2026-12" class="hidden w-full px-3 py-2 text-sm border border-slate-200 rounded-xl num-font focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">رمز المدير السري (PIN — لحماية التعديل أونلاين)</label>
@@ -1148,18 +1166,53 @@
         return { due, paidAmount: 0, remaining: due, status: 'unpaid', logs: [] };
       }
 
+      function parseStartConfig(startMonthStr) {
+        const raw = String(startMonthStr || '');
+        if (raw.startsWith('28d:')) {
+          const ds = raw.slice(4);
+          return { mode: '28days', startDateStr: ds || getCurrentDateStr(), startMonthStr: (ds || getCurrentDateStr()).slice(0, 7) };
+        }
+        const ym = raw.length >= 7 ? raw.slice(0, 7) : getCurrentYearMonth();
+        return { mode: 'calendar', startDateStr: `${ym}-01`, startMonthStr: ym };
+      }
+
+      function getCycleRange(startMonthStr, offset) {
+        const cfg = parseStartConfig(startMonthStr);
+        if (cfg.mode === '28days') {
+          const parts = cfg.startDateStr.split('-');
+          const y = parseInt(parts[0], 10) || new Date().getFullYear();
+          const m = (parseInt(parts[1], 10) || (new Date().getMonth() + 1)) - 1;
+          const d = parseInt(parts[2], 10) || 1;
+          const start = new Date(y, m, d + (offset * 28));
+          const end = new Date(y, m, d + (offset * 28) + 27);
+          const label = start.getMonth() === end.getMonth()
+            ? `${start.getDate()} ← ${end.getDate()} ${AR_MONTHS[end.getMonth()]} ${end.getFullYear()}`
+            : `${start.getDate()} ${AR_MONTHS[start.getMonth()]} ← ${end.getDate()} ${AR_MONTHS[end.getMonth()]} ${end.getFullYear()}`;
+          return { mode: '28days', start, end, totalDays: 28, label };
+        }
+        const parts = cfg.startMonthStr.split('-');
+        const y = parseInt(parts[0], 10) || new Date().getFullYear();
+        const m = (parseInt(parts[1], 10) || (new Date().getMonth() + 1)) - 1;
+        const start = new Date(y, m + offset, 1);
+        const end = new Date(y, m + offset + 1, 0);
+        return { mode: 'calendar', start, end, totalDays: end.getDate(), label: `${AR_MONTHS[start.getMonth()]} ${start.getFullYear()}` };
+      }
+
       function getCadenceDetails(jam, mIdx, share) {
         const plan = share.payPlan || 'monthly';
         const info = getPaymentInfo(jam, mIdx, share);
+        const cycle = getCycleRange(jam.startMonth, mIdx);
         const now = new Date();
-        const dayOfMonth = now.getDate();
-        const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-        const isFuture = isMonthInFuture(jam.startMonth, mIdx);
-        const effectiveDay = isFuture ? 0 : Math.min(30, dayOfMonth);
+        const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const isFuture = todayMid.getTime() < cycle.start.getTime();
+        const isPast = todayMid.getTime() > cycle.end.getTime();
+        const dayInCycle = isFuture ? 0 : (isPast ? cycle.totalDays : Math.floor((todayMid.getTime() - cycle.start.getTime()) / 86400000) + 1);
+        const totalCycleDays = cycle.mode === '28days' ? 28 : 30;
+        const effectiveDay = isFuture ? 0 : Math.min(totalCycleDays, dayInCycle);
 
         if (plan === 'daily') {
-          const dailyAmt = Math.round((info.due / 30) * 100) / 100;
-          const daysCovered = dailyAmt > 0 ? Math.min(30, Math.floor((info.paidAmount + 0.0001) / dailyAmt)) : 0;
+          const dailyAmt = Math.round((info.due / totalCycleDays) * 100) / 100;
+          const daysCovered = dailyAmt > 0 ? Math.min(totalCycleDays, Math.floor((info.paidAmount + 0.0001) / dailyAmt)) : 0;
           const hoursLeft = Math.max(1, 23 - now.getHours());
           const isCoveredNow = info.status === 'paid' || isFuture || daysCovered >= effectiveDay;
           const aheadDays = Math.max(0, daysCovered - effectiveDay);
@@ -1169,24 +1222,24 @@
 
           let statusLine = '';
           if (info.status === 'paid') {
-            statusLine = 'أتمّ دفعات الشهر بالكامل (30/30 يوم) ✓';
+            statusLine = `أتمّ دفعات الدورة بالكامل (${totalCycleDays}/${totalCycleDays} يوم) ✓`;
           } else if (isFuture) {
             statusLine = daysCovered > 0
-              ? `مغطّي ${daysCovered} يوم مسبقاً ✓ • الدفعة اليومية: ${formatMoney(dailyAmt, jam.currency)}`
-              : `دفعة يومية: ${formatMoney(dailyAmt, jam.currency)} • لم يبدأ الشهر بعد`;
+              ? `مغطّي ${daysCovered} يوم مسبقاً ✓ • اليومي: ${formatMoney(dailyAmt, jam.currency)}`
+              : `دفعة يومية: ${formatMoney(dailyAmt, jam.currency)} • لم تبدأ الدورة بعد`;
           } else if (daysCovered >= effectiveDay) {
             statusLine = aheadDays > 0
               ? `مغطّي ${daysCovered} يوم (سابق بـ ${aheadDays} يوم) ✓ • لا استحقاق اليوم`
-              : `مغطّي حتى اليوم (${daysCovered}/30 يوم) ✓`;
+              : `مغطّي حتى اليوم (${daysCovered}/${totalCycleDays} يوم) ✓`;
           } else {
-            statusLine = `مغطّي ${daysCovered}/30 يوم • مطلوب الآن ${formatMoney(nextDueAmt, jam.currency)} (متبقي ${hoursLeft} ساعة لليوم)`;
+            statusLine = `مغطّي ${daysCovered}/${totalCycleDays} يوم • مطلوب الآن ${formatMoney(nextDueAmt, jam.currency)} (متبقي ${hoursLeft} ساعة لليوم)`;
           }
 
           const waMsg = info.status === 'paid'
-            ? `السلام عليكم ${share.name}، يعطيك العافية، أتممت كامل قسط «${jam.name}» عن شهر ${getMonthLabel(jam.startMonth, mIdx)} ✓.`
+            ? `السلام عليكم ${share.name}، يعطيك العافية، أتممت كامل قسط «${jam.name}» (${cycle.label}) ✓.`
             : (isCoveredNow
-                ? `السلام عليكم ${share.name}، يعطيك العافية! أنت مغطّي ${daysCovered} يوم في «${jam.name}» بمجموع ${formatMoney(info.paidAmount, jam.currency)}، والمتبقي من الشهر ${formatMoney(info.remaining, jam.currency)}.`
-                : `السلام عليكم ${share.name}، تذكير بالدفعة اليومية في «${jam.name}»: مغطّي حتى الآن ${daysCovered} يوم، والمطلوب الآن ${formatMoney(nextDueAmt, jam.currency)} (معك حتى نهاية اليوم). المتبقي من الشهر ${formatMoney(info.remaining, jam.currency)}.`);
+                ? `السلام عليكم ${share.name}، يعطيك العافية! أنت مغطّي ${daysCovered} يوم في «${jam.name}» بمجموع ${formatMoney(info.paidAmount, jam.currency)}، والمتبقي من الدورة ${formatMoney(info.remaining, jam.currency)}.`
+                : `السلام عليكم ${share.name}، تذكير بالدفعة اليومية في «${jam.name}»: مغطّي حتى الآن ${daysCovered} يوم، والمطلوب الآن ${formatMoney(nextDueAmt, jam.currency)} (معك حتى نهاية اليوم). المتبقي من الدورة ${formatMoney(info.remaining, jam.currency)}.`);
 
           return {
             plan,
@@ -1201,44 +1254,43 @@
         }
 
         if (plan === 'weekly') {
-          const dailyAmt = info.due / 30;
-          const weeklyAmt = Math.round((dailyAmt * 7) * 100) / 100;
+          const weeklyAmt = cycle.mode === '28days'
+            ? Math.round((info.due / 4) * 100) / 100
+            : Math.round(((info.due / 30) * 7) * 100) / 100;
           const weeksCovered = weeklyAmt > 0 ? Math.min(4, Math.floor((info.paidAmount + 0.0001) / weeklyAmt)) : 0;
-          const inExtraEndDays = !isFuture && dayOfMonth > 28;
-          const weekNum = isFuture ? 0 : Math.min(4, Math.ceil(dayOfMonth / 7));
+          const inExtraEndDays = cycle.mode === 'calendar' && !isFuture && dayInCycle > 28;
+          const weekNum = isFuture ? 0 : Math.min(4, Math.ceil(Math.max(1, dayInCycle) / 7));
           const weekEndDay = Math.min(28, Math.max(1, weekNum) * 7);
-          const daysLeftInWeek = inExtraEndDays ? Math.max(0, daysInMonth - dayOfMonth) : Math.max(0, weekEndDay - dayOfMonth);
+          const daysLeftInWeek = inExtraEndDays ? Math.max(0, cycle.totalDays - dayInCycle) : Math.max(0, weekEndDay - dayInCycle);
           const expectedByNow = inExtraEndDays ? info.due : Math.min(info.due, Math.round(weekNum * weeklyAmt * 100) / 100);
           const dueThisWeek = Math.max(0, Math.round((expectedByNow - info.paidAmount) * 100) / 100);
           const isCoveredNow = info.status === 'paid' || isFuture || (!inExtraEndDays && weeksCovered >= weekNum);
           const nextWeek = Math.min(4, weeksCovered + 1);
-          const nextWeekEndDay = weeksCovered >= 4 ? daysInMonth : Math.min(28, nextWeek * 7);
-          const daysUntilNextWeek = Math.max(1, nextWeekEndDay - dayOfMonth);
+          const nextWeekEndDay = weeksCovered >= 4 ? cycle.totalDays : Math.min(28, nextWeek * 7);
+          const daysUntilNextWeek = Math.max(1, nextWeekEndDay - dayInCycle);
           const nextPayAmt = dueThisWeek > 0 ? Math.min(info.remaining, dueThisWeek) : Math.min(info.remaining, weeklyAmt);
-          const daysText = daysLeftInWeek === 0 ? 'اليوم آخر يوم للدفعة' : (daysLeftInWeek === 1 ? 'متبقي يوم واحد' : `متبقي ${daysLeftInWeek} أيام`);
+          const daysText = daysLeftInWeek === 0 ? 'اليوم آخر يوم للأسبوع' : (daysLeftInWeek === 1 ? 'متبقي يوم واحد' : `متبقي ${daysLeftInWeek} أيام`);
 
           let statusLine = '';
           if (info.status === 'paid') {
-            statusLine = 'أتمّ دفعات الشهر بالكامل ✓';
+            statusLine = 'أتمّ الـ 4 أسابيع بالكامل ✓';
           } else if (isFuture) {
             statusLine = weeksCovered > 0
               ? `أنجز ${weeksCovered}/4 أسابيع مسبقاً ✓ • الأسبوع (7 أيام): ${formatMoney(weeklyAmt, jam.currency)}`
-              : `دفعة أسبوعية (7 أيام): ${formatMoney(weeklyAmt, jam.currency)} • لم يبدأ الشهر بعد`;
-          } else if (weeksCovered >= 4) {
+              : `أسبوعي (7 أيام): ${formatMoney(weeklyAmt, jam.currency)} • لم تبدأ الدورة بعد`;
+          } else if (weeksCovered >= 4 && cycle.mode === 'calendar') {
             statusLine = `أنجز 4 أسابيع ✓ • متبقي ${formatMoney(info.remaining, jam.currency)} لتصفية آخر أيام الشهر`;
           } else if (!inExtraEndDays && weeksCovered >= weekNum) {
             statusLine = `أنجز ${weeksCovered}/4 أسابيع ✓ • مهلة ${daysUntilNextWeek} يوم للأسبوع ${nextWeek}`;
-          } else if (inExtraEndDays) {
-            statusLine = `أنجز ${weeksCovered}/4 أسابيع • متبقي ${formatMoney(info.remaining, jam.currency)} لتصفية الشهر (${daysText})`;
           } else {
             statusLine = `أنجز ${weeksCovered}/4 أسابيع • متبقي ${formatMoney(nextPayAmt, jam.currency)} لإكمال الأسبوع ${weekNum} (${daysText})`;
           }
 
           const waMsg = info.status === 'paid'
-            ? `السلام عليكم ${share.name}، يعطيك العافية، أتممت كامل قسط «${jam.name}» عن شهر ${getMonthLabel(jam.startMonth, mIdx)} ✓.`
+            ? `السلام عليكم ${share.name}، يعطيك العافية، أتممت كامل قسط «${jam.name}» (${cycle.label}) ✓.`
             : (isCoveredNow
-                ? `السلام عليكم ${share.name}، يعطيك العافية! أنجزت ${weeksCovered} من 4 أسابيع في «${jam.name}» بمجموع ${formatMoney(info.paidAmount, jam.currency)}، ${weeksCovered >= 4 ? `ومتبقي ${formatMoney(info.remaining, jam.currency)} لتصفية آخر أيام الشهر` : `ومعك مهلة ${daysUntilNextWeek} يوم للأسبوع ${nextWeek} (${formatMoney(weeklyAmt, jam.currency)})`}.`
-                : `السلام عليكم ${share.name}، تذكير بالدفعة الأسبوعية (7 أيام = ${formatMoney(weeklyAmt, jam.currency)}) في «${jam.name}»: متبقي ${formatMoney(nextPayAmt, jam.currency)} — ${daysText}. المدفوع حتى الآن ${formatMoney(info.paidAmount, jam.currency)} من ${formatMoney(info.due, jam.currency)}.`);
+                ? `السلام عليكم ${share.name}، يعطيك العافية! أنجزت ${weeksCovered} من 4 أسابيع في «${jam.name}» بمجموع ${formatMoney(info.paidAmount, jam.currency)}، ومعك مهلة ${daysUntilNextWeek} يوم للأسبوع ${nextWeek} (${formatMoney(weeklyAmt, jam.currency)}).`
+                : `السلام عليكم ${share.name}، تذكير بالدفعة الأسبوعية (7 أيام = ${formatMoney(weeklyAmt, jam.currency)}) في «${jam.name}»: متبقي ${formatMoney(nextPayAmt, jam.currency)} لإكمال الأسبوع ${weekNum} — ${daysText}. المدفوع حتى الآن ${formatMoney(info.paidAmount, jam.currency)} من ${formatMoney(info.due, jam.currency)}.`);
 
           return {
             plan,
@@ -1252,17 +1304,17 @@
           };
         }
 
-        const daysLeftMonth = Math.max(0, daysInMonth - dayOfMonth);
+        const daysLeftCycle = isFuture ? cycle.totalDays : Math.max(0, cycle.totalDays - dayInCycle);
         const statusLine = info.status === 'paid'
           ? 'مكتمل الدفع ✓'
           : (info.status === 'partial'
               ? `دفع ${formatMoney(info.paidAmount, jam.currency)} من ${formatMoney(info.due, jam.currency)} (متبقي ${formatMoney(info.remaining, jam.currency)})`
-              : `القسط الشهري: ${formatMoney(info.due, jam.currency)} • دوره: الشهر ${Number(share.turnIndex) + 1}`);
+              : `القسط: ${formatMoney(info.due, jam.currency)} • دوره: الدورة ${Number(share.turnIndex) + 1}`);
         const waMsg = info.status === 'paid'
-          ? `السلام عليكم ${share.name}، تم استلام كامل قسطك في «${jam.name}» عن شهر ${getMonthLabel(jam.startMonth, mIdx)} بقيمة ${formatMoney(info.due, jam.currency)}. شكراً لالتزامك.`
+          ? `السلام عليكم ${share.name}، تم استلام كامل قسطك في «${jam.name}» (${cycle.label}) بقيمة ${formatMoney(info.due, jam.currency)}. شكراً لالتزامك.`
           : (info.status === 'partial'
-              ? `السلام عليكم ${share.name}، تم تسجيل دفعاتك في «${jam.name}» عن شهر ${getMonthLabel(jam.startMonth, mIdx)} بمجموع ${formatMoney(info.paidAmount, jam.currency)}، والمتبقي عليك ${formatMoney(info.remaining, jam.currency)} (متبقي ${daysLeftMonth} يوم لنهاية الشهر).`
-              : `السلام عليكم ${share.name}، تذكير لطيف بقسط «${jam.name}» عن شهر ${getMonthLabel(jam.startMonth, mIdx)} بقيمة ${formatMoney(info.due, jam.currency)}.`);
+              ? `السلام عليكم ${share.name}، تم تسجيل دفعاتك في «${jam.name}» (${cycle.label}) بمجموع ${formatMoney(info.paidAmount, jam.currency)}، والمتبقي عليك ${formatMoney(info.remaining, jam.currency)} (متبقي ${daysLeftCycle} يوم لنهاية الدورة).`
+              : `السلام عليكم ${share.name}، تذكير لطيف بقسط «${jam.name}» (${cycle.label}) بقيمة ${formatMoney(info.due, jam.currency)}.`);
         return {
           plan: 'monthly',
           label: 'شهري',
@@ -1271,7 +1323,7 @@
           rawInstallment: info.due,
           statusLine,
           waMsg,
-          isUrgent: info.status !== 'paid' && daysLeftMonth <= 3
+          isUrgent: info.status !== 'paid' && !isFuture && daysLeftCycle <= 3
         };
       }
 
@@ -1289,24 +1341,23 @@
         return `${y}-${m}`;
       }
 
-      function getMonthDateObj(startMonthStr, offset) {
-        const parts = (startMonthStr || getCurrentYearMonth()).split('-');
-        const startYear = parseInt(parts[0], 10) || new Date().getFullYear();
-        const startMon = (parseInt(parts[1], 10) || (new Date().getMonth() + 1)) - 1;
-        return new Date(startYear, startMon + offset, 1);
+      function getCurrentDateStr() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
       }
 
       function isMonthInFuture(startMonthStr, offset) {
-        const d = getMonthDateObj(startMonthStr, offset);
+        const cycle = getCycleRange(startMonthStr, offset);
         const now = new Date();
-        const curKey = now.getFullYear() * 12 + now.getMonth();
-        const targetKey = d.getFullYear() * 12 + d.getMonth();
-        return targetKey > curKey;
+        const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        return todayMid.getTime() < cycle.start.getTime();
       }
 
       function getMonthLabel(startMonthStr, offset) {
-        const date = getMonthDateObj(startMonthStr, offset);
-        return `${AR_MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+        return getCycleRange(startMonthStr, offset).label;
       }
 
       function escapeHtml(str) {
@@ -1744,14 +1795,20 @@
       }
 
       function renderMembers(jam, totalMonths) {
+        const cfg = parseStartConfig(jam.startMonth);
         const editNameEl = document.getElementById('editJamName');
+        const editModeEl = document.getElementById('editCycleMode');
         const editStartEl = document.getElementById('editStartMonth');
+        const editStartDateEl = document.getElementById('editStartDate');
         const editAmtEl = document.getElementById('editShareAmount');
         const editCurEl = document.getElementById('editCurrency');
         if (editNameEl && document.activeElement !== editNameEl) editNameEl.value = jam.name || '';
-        if (editStartEl && document.activeElement !== editStartEl) editStartEl.value = jam.startMonth || getCurrentYearMonth();
+        if (editModeEl && document.activeElement !== editModeEl) editModeEl.value = cfg.mode;
+        if (editStartEl && document.activeElement !== editStartEl) editStartEl.value = cfg.startMonthStr;
+        if (editStartDateEl && document.activeElement !== editStartDateEl) editStartDateEl.value = cfg.startDateStr;
         if (editAmtEl && document.activeElement !== editAmtEl) editAmtEl.value = jam.shareAmount || 10;
         if (editCurEl && document.activeElement !== editCurEl) editCurEl.value = jam.currency || '$';
+        toggleStartInputVisibility('edit', editModeEl ? editModeEl.value : cfg.mode);
 
         const container = document.getElementById('membersList');
         if (jam.shares.length === 0) {
@@ -2304,10 +2361,30 @@
       document.getElementById('newTotalShares').addEventListener('input', updateNewPotPreview);
       document.getElementById('newCurrency').addEventListener('change', updateNewPotPreview);
 
+      function toggleStartInputVisibility(prefix, mode) {
+        const is28 = mode === '28days';
+        const mEl = document.getElementById(prefix + 'StartMonth');
+        const dEl = document.getElementById(prefix + 'StartDate');
+        const lEl = document.getElementById(prefix + 'StartLabel');
+        if (mEl) mEl.classList.toggle('hidden', is28);
+        if (dEl) dEl.classList.toggle('hidden', !is28);
+        if (lEl) lEl.textContent = is28 ? 'تاريخ بداية أول دورة (28 يوم)' : 'شهر البداية';
+      }
+
+      document.getElementById('editCycleMode').addEventListener('change', (e) => {
+        toggleStartInputVisibility('edit', e.target.value);
+      });
+      document.getElementById('newCycleMode').addEventListener('change', (e) => {
+        toggleStartInputVisibility('new', e.target.value);
+      });
+
       function openNewJamiyyaModal() {
         if (!guardProWrite()) return;
         document.getElementById('formNewJamiyya').reset();
+        document.getElementById('newCycleMode').value = '28days';
+        document.getElementById('newStartDate').value = getCurrentDateStr();
         document.getElementById('newStartMonth').value = getCurrentYearMonth();
+        toggleStartInputVisibility('new', '28days');
         updateNewPotPreview();
         document.getElementById('modalNewJamiyya').classList.remove('hidden');
       }
@@ -2318,7 +2395,10 @@
         e.preventDefault();
         const jam = getActiveJamiyya();
         const newName = document.getElementById('editJamName').value.trim();
-        const newStart = document.getElementById('editStartMonth').value;
+        const mode = document.getElementById('editCycleMode').value;
+        const newStart = mode === '28days'
+          ? ('28d:' + (document.getElementById('editStartDate').value || getCurrentDateStr()))
+          : (document.getElementById('editStartMonth').value || getCurrentYearMonth());
         const newAmt = parseFloat(document.getElementById('editShareAmount').value);
         const newCur = document.getElementById('editCurrency').value;
         if (!newName || !newStart || !newAmt || newAmt <= 0) {
@@ -2329,7 +2409,7 @@
         jam.startMonth = newStart;
         jam.shareAmount = newAmt;
         jam.currency = newCur;
-        showToast('تم حفظ تعديلات الجمعية وتحديث جدول الأشهر ✓');
+        showToast('تم حفظ تعديلات الجمعية وتحديث جدول الدورات ✓');
         renderAll(true);
       });
 
@@ -2339,7 +2419,10 @@
         const shareAmount = parseFloat(document.getElementById('newShareAmount').value) || 10;
         const currency = document.getElementById('newCurrency').value;
         const totalShares = Math.max(2, parseInt(document.getElementById('newTotalShares').value, 10) || 10);
-        const startMonth = document.getElementById('newStartMonth').value || '2026-12';
+        const mode = document.getElementById('newCycleMode').value;
+        const startMonth = mode === '28days'
+          ? ('28d:' + (document.getElementById('newStartDate').value || getCurrentDateStr()))
+          : (document.getElementById('newStartMonth').value || getCurrentYearMonth());
         const adminPin = document.getElementById('newAdminPin').value.trim() || '1234';
         const rawLines = document.getElementById('newNamesList').value
           .split('\n').map(l => l.trim()).filter(Boolean);
