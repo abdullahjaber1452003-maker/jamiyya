@@ -68,7 +68,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 num-font">v2.4</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 num-font">v3.0</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -119,6 +119,12 @@
       <span>أنت الآن في <strong>وضع المشترك (للقراءة فقط)</strong> — يمكنك متابعة جدولك أو تقديم طلب تبديل دور بإذن المدير.</span>
       <button id="btnBannerRequestSwap" type="button" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition">طلب تبديل دور</button>
       <button id="btnExitMemberMode" type="button" class="underline font-bold text-amber-900 hover:text-amber-950 text-xs">دخول المدير</button>
+    </div>
+
+    <!-- Expired Subscription Banner -->
+    <div id="expiredPlanBanner" class="hidden bg-rose-50 border-t border-rose-200 px-4 py-2.5 text-center text-xs sm:text-sm text-rose-900 font-semibold flex flex-wrap items-center justify-center gap-2">
+      <span>انتهت فترتك التجريبية المجانية — بياناتك محفوظة للقراءة فقط. جدّد باقة <strong>Pro ($3 / شهر)</strong> للاستمرار بالتعديل وتسجيل الدفعات.</span>
+      <button id="btnBannerRenewPro" type="button" class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition">تفعيل Pro الآن</button>
     </div>
   </header>
 
@@ -512,7 +518,7 @@
       <!-- Logged-out View -->
       <div id="accountLoggedOutView" class="space-y-3.5">
         <p class="text-xs text-slate-600 leading-relaxed">
-          سجّل برقم هاتفك ورمز سري (PIN) لتُحفظ كل جمعياتك في السحابة وتسترجعها من أي جهاز بدون ملفات. (المشتركون لا يحتاجون حساباً — يكفيهم رابط الجمعية).
+          سجّل برقم هاتفك ورمز سري (PIN) لتحصل على <strong>شهر مجاني كامل بكل الميزات</strong> وحفظ سحابي لجمعياتك من أي جهاز. (المشتركون لا يحتاجون حساباً — يكفيهم رابط الجمعية).
         </p>
 
         <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
@@ -540,18 +546,52 @@
       </div>
 
       <!-- Logged-in View -->
-      <div id="accountLoggedInView" class="hidden space-y-3.5">
-        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 space-y-1">
-          <div class="text-xs font-bold text-emerald-800">تم تسجيل الدخول بنجاح ✓</div>
-          <div id="loggedInName" class="text-base font-extrabold text-slate-900">—</div>
-          <div id="loggedInPhone" class="text-xs text-slate-600 num-font" dir="ltr">—</div>
+      <div id="accountLoggedInView" class="hidden space-y-3.5 max-h-[75vh] overflow-y-auto pl-0.5">
+        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+          <div class="space-y-0.5 min-w-0">
+            <div id="loggedInName" class="text-base font-extrabold text-slate-900 truncate">—</div>
+            <div id="loggedInPhone" class="text-xs text-slate-600 num-font" dir="ltr">—</div>
+          </div>
+          <span id="subPlanBadge" class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-600 text-white shrink-0">تجربة مجانية</span>
         </div>
-        <p class="text-xs text-slate-500 leading-relaxed">
-          كل جمعية جديدة تنشئها أو تعدّلها ترتبط تلقائياً بحسابك ويمكنك فتحها من أي موبايل أو كمبيوتر بنفس الرقم والرمز السري.
-        </p>
+
+        <!-- Subscription Status & Redeem Code (Hidden for Lifetime Pro) -->
+        <div id="subRedeemBox" class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-bold text-slate-700">حالة الاشتراك</span>
+            <span id="subDaysText" class="font-extrabold text-emerald-700">—</span>
+          </div>
+          <form id="formRedeemCode" class="flex items-center gap-2">
+            <input id="inputRedeemCode" type="text" required placeholder="أدخل كود التفعيل (JAM-XXXX-XXXX)" dir="ltr" class="flex-1 px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl num-font text-left uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 transition">تفعيل</button>
+          </form>
+          <a id="linkBuyProWhatsApp" href="https://wa.me/96179117048" target="_blank" rel="noopener noreferrer" class="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition">
+            <i data-lucide="message-circle" class="w-4 h-4"></i>
+            <span>اطلب كود تفعيل Pro ($3 / شهر) عبر واتساب</span>
+          </a>
+        </div>
+
+        <!-- Super Admin Panel (Visible ONLY to Owner Abdullah) -->
+        <div id="superAdminPanel" class="hidden bg-amber-50/80 border border-amber-300 rounded-2xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-xs font-extrabold text-amber-950">👑 لوحة المالك — توليد أكواد Pro</h4>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white">Pro دائم</span>
+          </div>
+          <form id="formGenerateCode" class="flex items-center gap-2">
+            <select id="genCodeDays" class="px-2.5 py-2 text-xs bg-white border border-amber-200 rounded-xl font-bold">
+              <option value="30">30 يوم ($3)</option>
+              <option value="90">3 شهور</option>
+              <option value="365">سنة كاملة</option>
+            </select>
+            <input id="genCodeNote" type="text" placeholder="اسم الزبون (اختياري)" class="flex-1 px-2.5 py-2 text-xs bg-white border border-amber-200 rounded-xl focus:outline-none" />
+            <button type="submit" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 transition">توليد كود</button>
+          </form>
+          <div id="generatedCodesList" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+        </div>
+
         <div class="flex items-center gap-2">
           <button id="btnSyncNow" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition">
-            تحديث جمعياتي من السحابة
+            تحديث جمعياتي
           </button>
           <button id="btnLogoutAccount" type="button" class="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-bold transition">
             خروج
@@ -759,6 +799,21 @@
         } catch (e) {}
       }
 
+      function isPlanExpired() {
+        const owner = getOwnerAccount();
+        if (!owner || !owner.subscription) return false;
+        return owner.subscription.plan === 'expired' || owner.subscription.isPro === false;
+      }
+
+      function guardProWrite() {
+        if (isPlanExpired()) {
+          showToast('انتهت فترتك التجريبية — جدّد باقة Pro ($3/شهر) للمتابعة');
+          openAccountModal();
+          return false;
+        }
+        return true;
+      }
+
       function getAuthHeaders(jamId) {
         const headers = { 'Content-Type': 'application/json' };
         const owner = getOwnerAccount();
@@ -904,11 +959,20 @@
         const pin = getSavedPins()[jam.id];
         if (!pin && !owner) return;
         try {
-          await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(jam.id)}`, {
+          const res = await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(jam.id)}`, {
             method: 'PUT',
             headers: getAuthHeaders(jam.id),
             body: JSON.stringify(jam)
           });
+          if (res.status === 402) {
+            const owner = getOwnerAccount();
+            if (owner) {
+              owner.subscription = { plan: 'expired', isPro: false, isSuperAdmin: false, daysLeft: 0 };
+              saveOwnerAccount(owner);
+              renderAll(false);
+            }
+            showToast('انتهت الفترة التجريبية — جدّد باقة Pro ($3/شهر) لحفظ التعديلات');
+          }
         } catch (e) {
           showToast('تم الحفظ محلياً — تعذر الاتصال بالسحابة حالياً');
         }
@@ -1068,6 +1132,7 @@
         // View mode
         const isMemberMode = Boolean(state.memberViewMode);
         document.getElementById('memberModeBanner').classList.toggle('hidden', !isMemberMode);
+        document.getElementById('expiredPlanBanner').classList.toggle('hidden', isMemberMode || !isPlanExpired());
         document.getElementById('viewModeLabel').textContent = isMemberMode ? 'دخول المدير' : 'وضع المشترك';
         document.querySelectorAll('.admin-only').forEach(el => {
           el.classList.toggle('hidden', isMemberMode);
@@ -1724,6 +1789,7 @@
       }
 
       function addPaymentRecord(shareId, amount, note) {
+        if (!guardProWrite()) return;
         const jam = getActiveJamiyya();
         const mIdx = jam.activeMonthIndex;
         const share = jam.shares.find(s => s.id === shareId);
@@ -1926,6 +1992,7 @@
       document.getElementById('newCurrency').addEventListener('change', updateNewPotPreview);
 
       function openNewJamiyyaModal() {
+        if (!guardProWrite()) return;
         document.getElementById('formNewJamiyya').reset();
         document.getElementById('newStartMonth').value = getCurrentYearMonth();
         updateNewPotPreview();
@@ -2178,7 +2245,40 @@
         if (typeof fn === 'function') fn();
       });
 
-      // Account Modal Logic (Phone + PIN)
+      // Account Modal Logic (Phone + PIN + Trial/Pro + SuperAdmin Codes)
+      function renderGeneratedCodes(codes) {
+        const el = document.getElementById('generatedCodesList');
+        if (!el) return;
+        if (!Array.isArray(codes) || codes.length === 0) {
+          el.innerHTML = '<div class="text-[11px] text-amber-800/70 text-center py-2">لا توجد أكواد مولّدة بعد.</div>';
+          return;
+        }
+        el.innerHTML = codes.map(c => `
+          <div class="bg-white rounded-xl px-2.5 py-2 border border-amber-200/80 flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <div class="font-extrabold text-slate-900 num-font" dir="ltr">${escapeHtml(c.code)}</div>
+              <div class="text-[10px] text-slate-500 truncate">${c.days} يوم${c.note ? ' • ' + escapeHtml(c.note) : ''}${c.used ? ' • استُخدم (' + escapeHtml(c.usedBy || '') + ')' : ''}</div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              ${c.used
+                ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">مستخدم</span>'
+                : `<button type="button" data-copy-code="${escapeHtml(c.code)}" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[11px]">نسخ</button>`
+              }
+            </div>
+          </div>
+        `).join('');
+      }
+
+      async function loadSuperAdminCodes() {
+        const owner = getOwnerAccount();
+        if (!owner || !owner.subscription || !owner.subscription.isSuperAdmin || !isOnlineMode()) return;
+        try {
+          const res = await fetch(`${API_BASE_URL}/api/superadmin/codes`, { headers: getAuthHeaders() });
+          const data = await res.json();
+          if (res.ok) renderGeneratedCodes(data.recentCodes || []);
+        } catch (e) {}
+      }
+
       function updateAccountModalUI() {
         const owner = getOwnerAccount();
         const outView = document.getElementById('accountLoggedOutView');
@@ -2188,6 +2288,46 @@
           inView.classList.remove('hidden');
           document.getElementById('loggedInName').textContent = owner.name || 'مدير الجمعية';
           document.getElementById('loggedInPhone').textContent = owner.phone;
+
+          const sub = owner.subscription || { plan: 'trial', isPro: true, isSuperAdmin: false, daysLeft: 30 };
+          const badge = document.getElementById('subPlanBadge');
+          const daysTxt = document.getElementById('subDaysText');
+          const redeemBox = document.getElementById('subRedeemBox');
+          const superPanel = document.getElementById('superAdminPanel');
+          const waBuy = document.getElementById('linkBuyProWhatsApp');
+
+          waBuy.href = buildWhatsAppLink('96179117048', `السلام عليكم، أريد كود تفعيل باقة Pro في تطبيق جمعيتي لمدة شهر ($3) لحسابي رقم: ${owner.phone}`);
+
+          if (sub.plan === 'lifetime_pro') {
+            badge.textContent = 'Pro دائم 👑';
+            badge.className = 'text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-amber-500 text-white shrink-0';
+            redeemBox.classList.add('hidden');
+          } else if (sub.plan === 'pro') {
+            badge.textContent = 'مشترك Pro ✓';
+            badge.className = 'text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-600 text-white shrink-0';
+            daysTxt.textContent = `متبقي ${sub.daysLeft} يوم`;
+            daysTxt.className = 'font-extrabold text-emerald-700';
+            redeemBox.classList.remove('hidden');
+          } else if (sub.plan === 'trial') {
+            badge.textContent = 'تجربة مجانية';
+            badge.className = 'text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-blue-600 text-white shrink-0';
+            daysTxt.textContent = `متبقي ${sub.daysLeft} يوم مجاناً`;
+            daysTxt.className = 'font-extrabold text-blue-700';
+            redeemBox.classList.remove('hidden');
+          } else {
+            badge.textContent = 'الاشتراك منتهي';
+            badge.className = 'text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-rose-600 text-white shrink-0';
+            daysTxt.textContent = 'مغلق للتعديل — فعّل Pro ($3/شهر)';
+            daysTxt.className = 'font-extrabold text-rose-700';
+            redeemBox.classList.remove('hidden');
+          }
+
+          if (sub.isSuperAdmin) {
+            superPanel.classList.remove('hidden');
+            loadSuperAdminCodes();
+          } else {
+            superPanel.classList.add('hidden');
+          }
         } else {
           inView.classList.add('hidden');
           outView.classList.remove('hidden');
@@ -2211,7 +2351,7 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'تعذر تسجيل الدخول');
-        saveOwnerAccount({ phone: data.owner.phone, name: data.owner.name, pin });
+        saveOwnerAccount({ phone: data.owner.phone, name: data.owner.name, pin, subscription: data.subscription || null });
         if (Array.isArray(data.jamiyyas) && data.jamiyyas.length > 0) {
           data.jamiyyas.forEach(j => {
             saveAdminPin(j.id, pin);
@@ -2267,7 +2407,7 @@
               showToast(data.error || 'تعذر إنشاء الحساب');
               return;
             }
-            saveOwnerAccount({ phone: data.owner.phone, name: data.owner.name, pin });
+            saveOwnerAccount({ phone: data.owner.phone, name: data.owner.name, pin, subscription: data.subscription || null });
             closeModal('modalAccount');
             showToast('تم إنشاء حسابك بنجاح — أي جمعية تنشئها الآن ستحفظ في حسابك ✓');
             renderAll(false);
@@ -2302,6 +2442,67 @@
         closeModal('modalAccount');
         showToast('تم تسجيل الخروج من حساب المدير');
         renderAll(false);
+      });
+
+      document.getElementById('btnBannerRenewPro').addEventListener('click', openAccountModal);
+
+      document.getElementById('formRedeemCode').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const code = document.getElementById('inputRedeemCode').value.trim().toUpperCase();
+        if (!code || !isOnlineMode()) return;
+        try {
+          const res = await fetch(`${API_BASE_URL}/api/auth/redeem-code`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ code })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showToast(data.error || 'كود غير صالح');
+            return;
+          }
+          const owner = getOwnerAccount();
+          if (owner) {
+            owner.subscription = data.subscription;
+            saveOwnerAccount(owner);
+          }
+          document.getElementById('inputRedeemCode').value = '';
+          showToast(data.message || 'تم تفعيل Pro بنجاح ✓');
+          updateAccountModalUI();
+          renderAll(false);
+        } catch (err) {
+          showToast('تعذر الاتصال بالسيرفر');
+        }
+      });
+
+      document.getElementById('formGenerateCode').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!isOnlineMode()) return;
+        const days = parseInt(document.getElementById('genCodeDays').value, 10) || 30;
+        const note = document.getElementById('genCodeNote').value.trim();
+        try {
+          const res = await fetch(`${API_BASE_URL}/api/superadmin/generate-code`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ days, note })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showToast(data.error || 'تعذر توليد الكود');
+            return;
+          }
+          document.getElementById('genCodeNote').value = '';
+          renderGeneratedCodes(data.recentCodes || []);
+          copyToClipboard(data.code, `تم توليد ونسخ الكود: ${data.code}`);
+        } catch (err) {
+          showToast('تعذر الاتصال بالسيرفر');
+        }
+      });
+
+      document.getElementById('generatedCodesList').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-copy-code]');
+        if (!btn) return;
+        copyToClipboard(btn.dataset.copyCode, `تم نسخ الكود: ${btn.dataset.copyCode}`);
       });
 
       // Online Mode: Load shared Jam'iyya from ?id=... URL param
