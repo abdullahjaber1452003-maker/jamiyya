@@ -49,7 +49,7 @@
           <div class="flex items-center gap-1.5">
             <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
             <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 num-font">v2.2</span>
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 num-font">v2.3</span>
           </div>
           <p class="text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
         </div>
@@ -58,6 +58,11 @@
       <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
         <select id="jamiyyaSelector" aria-label="اختيار الجمعية" class="text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-800 rounded-lg px-2.5 py-2 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 max-w-[155px] sm:max-w-[210px] truncate">
         </select>
+
+        <button id="btnOpenAccount" type="button" title="حساب المدير (استرجاع جمعياتك من أي جهاز)" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold px-2.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 transition">
+          <i data-lucide="user-circle" class="w-4 h-4 text-emerald-600"></i>
+          <span id="accountBtnLabel">حسابي</span>
+        </button>
 
         <button id="btnCopyMemberLink" type="button" title="نسخ رابط المشتركين (للقراءة فقط)" class="admin-only inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold px-2.5 py-2 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 transition">
           <i data-lucide="link" class="w-4 h-4"></i>
@@ -442,6 +447,68 @@
     </div>
   </div>
 
+  <!-- MODAL: Admin Account (Phone + PIN) -->
+  <div id="modalAccount" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl animate-fade">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-extrabold text-slate-900">حساب رئيس الجمعية</h3>
+        <button type="button" data-close-modal="modalAccount" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Logged-out View -->
+      <div id="accountLoggedOutView" class="space-y-3.5">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          سجّل برقم هاتفك ورمز سري (PIN) لتُحفظ كل جمعياتك في السحابة وتسترجعها من أي جهاز بدون ملفات. (المشتركون لا يحتاجون حساباً — يكفيهم رابط الجمعية).
+        </p>
+
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+          <button id="tabAuthLogin" type="button" class="py-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-xs transition">تسجيل الدخول</button>
+          <button id="tabAuthRegister" type="button" class="py-2 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition">إنشاء حساب جديد</button>
+        </div>
+
+        <form id="formAccountAuth" class="space-y-3">
+          <div id="authNameWrap" class="hidden">
+            <label class="block text-xs font-bold text-slate-700 mb-1">اسمك (اختياري)</label>
+            <input id="authName" type="text" placeholder="مثال: عبد الله جابر" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">رقم الهاتف</label>
+            <input id="authPhone" type="tel" required placeholder="مثال: 70123456" dir="ltr" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl num-font text-left focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الرمز السري (PIN — 4 أرقام على الأقل)</label>
+            <input id="authPin" type="password" required minlength="4" placeholder="••••" dir="ltr" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl num-font text-left focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <button id="btnAuthSubmit" type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-xs transition">
+            دخول واسترجاع جمعياتي
+          </button>
+        </form>
+      </div>
+
+      <!-- Logged-in View -->
+      <div id="accountLoggedInView" class="hidden space-y-3.5">
+        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 space-y-1">
+          <div class="text-xs font-bold text-emerald-800">تم تسجيل الدخول بنجاح ✓</div>
+          <div id="loggedInName" class="text-base font-extrabold text-slate-900">—</div>
+          <div id="loggedInPhone" class="text-xs text-slate-600 num-font" dir="ltr">—</div>
+        </div>
+        <p class="text-xs text-slate-500 leading-relaxed">
+          كل جمعية جديدة تنشئها أو تعدّلها ترتبط تلقائياً بحسابك ويمكنك فتحها من أي موبايل أو كمبيوتر بنفس الرقم والرمز السري.
+        </p>
+        <div class="flex items-center gap-2">
+          <button id="btnSyncNow" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition">
+            تحديث جمعياتي من السحابة
+          </button>
+          <button id="btnLogoutAccount" type="button" class="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-bold transition">
+            خروج
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: Admin PIN Auth (Online Mode) -->
   <div id="modalAdminAuth" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3">
     <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl animate-fade">
@@ -621,6 +688,38 @@
 
       const STORAGE_KEY = 'jamiyya_app_state_v2';
       const PIN_STORAGE_KEY = 'jamiyya_admin_pins_v2';
+      const ACCOUNT_STORAGE_KEY = 'jamiyya_owner_account_v2';
+      let authModalMode = 'login';
+
+      function getOwnerAccount() {
+        try {
+          const raw = localStorage.getItem(ACCOUNT_STORAGE_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function saveOwnerAccount(acc) {
+        try {
+          if (acc) localStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(acc));
+          else localStorage.removeItem(ACCOUNT_STORAGE_KEY);
+        } catch (e) {}
+      }
+
+      function getAuthHeaders(jamId) {
+        const headers = { 'Content-Type': 'application/json' };
+        const owner = getOwnerAccount();
+        if (owner && owner.phone && owner.pin) {
+          headers['X-Owner-Phone'] = owner.phone;
+          headers['X-Owner-Pin'] = owner.pin;
+        }
+        if (jamId) {
+          const pin = getSavedPins()[jamId];
+          if (pin) headers['X-Admin-Pin'] = pin;
+        }
+        return headers;
+      }
       const AR_MONTHS = [
         'كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران',
         'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'
@@ -749,15 +848,13 @@
         saveLocalState();
         if (!isOnlineMode() || state.memberViewMode) return;
         const jam = getActiveJamiyya();
+        const owner = getOwnerAccount();
         const pin = getSavedPins()[jam.id];
-        if (!pin) return;
+        if (!pin && !owner) return;
         try {
           await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(jam.id)}`, {
             method: 'PUT',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Admin-Pin': pin
-            },
+            headers: getAuthHeaders(jam.id),
             body: JSON.stringify(jam)
           });
         } catch (e) {
@@ -896,6 +993,11 @@
 
         // Sync badge
         const badge = document.getElementById('syncModeBadge');
+        const ownerAcc = getOwnerAccount();
+        const accLabel = document.getElementById('accountBtnLabel');
+        if (accLabel) {
+          accLabel.textContent = ownerAcc ? (ownerAcc.name || ownerAcc.phone) : 'حسابي';
+        }
         if (isOnlineMode()) {
           badge.textContent = 'متصل أونلاين';
           badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
@@ -1836,10 +1938,12 @@
 
         if (isOnlineMode()) {
           try {
+            const owner = getOwnerAccount();
+            const finalPin = owner ? owner.pin : adminPin;
             const res = await fetch(`${API_BASE_URL}/api/jamiyya`, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ ...newJam, adminPin })
+              headers: getAuthHeaders(),
+              body: JSON.stringify({ ...newJam, adminPin: finalPin })
             });
             const data = await res.json();
             if (res.ok && data.jamiyya) {
@@ -2011,6 +2115,130 @@
         closeModal('modalConfirm');
         confirmCallback = null;
         if (typeof fn === 'function') fn();
+      });
+
+      // Account Modal Logic (Phone + PIN)
+      function updateAccountModalUI() {
+        const owner = getOwnerAccount();
+        const outView = document.getElementById('accountLoggedOutView');
+        const inView = document.getElementById('accountLoggedInView');
+        if (owner) {
+          outView.classList.add('hidden');
+          inView.classList.remove('hidden');
+          document.getElementById('loggedInName').textContent = owner.name || 'مدير الجمعية';
+          document.getElementById('loggedInPhone').textContent = owner.phone;
+        } else {
+          inView.classList.add('hidden');
+          outView.classList.remove('hidden');
+          const isReg = authModalMode === 'register';
+          document.getElementById('authNameWrap').classList.toggle('hidden', !isReg);
+          document.getElementById('btnAuthSubmit').textContent = isReg ? 'إنشاء حساب وحفظ جمعياتي' : 'دخول واسترجاع جمعياتي';
+          document.getElementById('tabAuthLogin').className = !isReg
+            ? 'py-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-xs transition'
+            : 'py-2 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition';
+          document.getElementById('tabAuthRegister').className = isReg
+            ? 'py-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-xs transition'
+            : 'py-2 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition';
+        }
+      }
+
+      async function fetchOwnerJamiyyas(phone, pin) {
+        const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone, pin })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'تعذر تسجيل الدخول');
+        saveOwnerAccount({ phone: data.owner.phone, name: data.owner.name, pin });
+        if (Array.isArray(data.jamiyyas) && data.jamiyyas.length > 0) {
+          data.jamiyyas.forEach(j => {
+            saveAdminPin(j.id, pin);
+            const idx = state.jamiyyas.findIndex(x => x.id === j.id);
+            if (idx >= 0) state.jamiyyas[idx] = j;
+            else state.jamiyyas.unshift(j);
+          });
+          state.activeJamiyyaId = data.jamiyyas[0].id;
+        }
+        return data;
+      }
+
+      document.getElementById('btnOpenAccount').addEventListener('click', () => {
+        updateAccountModalUI();
+        document.getElementById('modalAccount').classList.remove('hidden');
+      });
+
+      document.getElementById('tabAuthLogin').addEventListener('click', () => {
+        authModalMode = 'login';
+        updateAccountModalUI();
+      });
+
+      document.getElementById('tabAuthRegister').addEventListener('click', () => {
+        authModalMode = 'register';
+        updateAccountModalUI();
+      });
+
+      document.getElementById('formAccountAuth').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const phone = document.getElementById('authPhone').value.trim();
+        const pin = document.getElementById('authPin').value.trim();
+        const name = document.getElementById('authName').value.trim();
+
+        if (!isOnlineMode()) {
+          saveOwnerAccount({ phone, name: name || 'مدير الجمعية', pin });
+          closeModal('modalAccount');
+          showToast('تم حفظ الحساب محلياً ✓');
+          renderAll(false);
+          return;
+        }
+
+        try {
+          if (authModalMode === 'register') {
+            const res = await fetch(`${API_BASE_URL}/api/auth/register`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ phone, pin, name })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              showToast(data.error || 'تعذر إنشاء الحساب');
+              return;
+            }
+            saveOwnerAccount({ phone: data.owner.phone, name: data.owner.name, pin });
+            closeModal('modalAccount');
+            showToast('تم إنشاء حسابك بنجاح — أي جمعية تنشئها الآن ستحفظ في حسابك ✓');
+            renderAll(false);
+          } else {
+            const data = await fetchOwnerJamiyyas(phone, pin);
+            state.memberViewMode = false;
+            closeModal('modalAccount');
+            const count = (data.jamiyyas || []).length;
+            showToast(count > 0 ? `أهلاً بك! تم استرجاع ${count} جمعية من السحابة ✓` : 'تم تسجيل الدخول بنجاح ✓');
+            renderAll(false);
+          }
+        } catch (err) {
+          showToast(err.message || 'تعذر الاتصال بالسيرفر');
+        }
+      });
+
+      document.getElementById('btnSyncNow').addEventListener('click', async () => {
+        const owner = getOwnerAccount();
+        if (!owner || !isOnlineMode()) return;
+        try {
+          const data = await fetchOwnerJamiyyas(owner.phone, owner.pin);
+          showToast(`تم تحديث ${(data.jamiyyas || []).length} جمعية من السحابة ✓`);
+          closeModal('modalAccount');
+          renderAll(false);
+        } catch (err) {
+          showToast(err.message || 'تعذر التحديث');
+        }
+      });
+
+      document.getElementById('btnLogoutAccount').addEventListener('click', () => {
+        saveOwnerAccount(null);
+        closeModal('modalAccount');
+        showToast('تم تسجيل الخروج من حساب المدير');
+        renderAll(false);
       });
 
       // Online Mode: Load shared Jam'iyya from ?id=... URL param
