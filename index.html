@@ -203,7 +203,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v4.0</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v4.1</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -1584,10 +1584,10 @@
           badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
         }
 
-        // Selector
+        // Selector (Shows both Managed Jam'iyyas and Joined Member Jam'iyyas)
         const sel = document.getElementById('jamiyyaSelector');
         sel.innerHTML = state.jamiyyas.map(j =>
-          `<option value="${escapeHtml(j.id)}" ${j.id === jam.id ? 'selected' : ''}>${escapeHtml(j.name)}</option>`
+          `<option value="${escapeHtml(j.id)}" ${j.id === jam.id ? 'selected' : ''}>${escapeHtml(j.name)}${j.isMemberOnly ? ' (مشترك)' : ''}</option>`
         ).join('');
 
         // View mode
@@ -2014,6 +2014,8 @@
       // EVENT LISTENERS
       document.getElementById('jamiyyaSelector').addEventListener('change', (e) => {
         state.activeJamiyyaId = e.target.value;
+        const selectedJam = getActiveJamiyya();
+        state.memberViewMode = Boolean(selectedJam && selectedJam.isMemberOnly);
         renderAll(false);
       });
 
@@ -2948,6 +2950,30 @@
         }
       }
 
+      function mergeSyncedJamiyyas(managedList, joinedList, pin) {
+        const merged = [];
+        (managedList || []).forEach(j => {
+          j.isMemberOnly = false;
+          if (pin) saveAdminPin(j.id, pin);
+          const idx = state.jamiyyas.findIndex(x => x.id === j.id);
+          if (idx >= 0) state.jamiyyas[idx] = j;
+          else state.jamiyyas.unshift(j);
+          merged.push(j);
+        });
+        (joinedList || []).forEach(j => {
+          j.isMemberOnly = true;
+          const idx = state.jamiyyas.findIndex(x => x.id === j.id);
+          if (idx >= 0) state.jamiyyas[idx] = j;
+          else state.jamiyyas.push(j);
+          merged.push(j);
+        });
+        if (merged.length > 0) {
+          state.activeJamiyyaId = merged[0].id;
+          state.memberViewMode = Boolean(merged[0].isMemberOnly);
+        }
+        return merged.length;
+      }
+
       async function fetchOwnerJamiyyas(phone, pin) {
         const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
           method: 'POST',
@@ -2957,15 +2983,7 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'تعذر تسجيل الدخول');
         saveOwnerAccount({ phone: data.owner.phone, name: data.owner.name, pin, subscription: data.subscription || null });
-        if (Array.isArray(data.jamiyyas) && data.jamiyyas.length > 0) {
-          data.jamiyyas.forEach(j => {
-            saveAdminPin(j.id, pin);
-            const idx = state.jamiyyas.findIndex(x => x.id === j.id);
-            if (idx >= 0) state.jamiyyas[idx] = j;
-            else state.jamiyyas.unshift(j);
-          });
-          state.activeJamiyyaId = data.jamiyyas[0].id;
-        }
+        mergeSyncedJamiyyas(data.jamiyyas, data.joinedJamiyyas, pin);
         return data;
       }
 
@@ -2993,7 +3011,7 @@
         const name = document.getElementById('authName').value.trim();
 
         if (!isOnlineMode()) {
-          saveOwnerAccount({ phone, name: name || 'مدير الجمعية', pin });
+          saveOwnerAccount({ phone, name: name || 'مستخدم جمعيتي', pin });
           closeModal('modalAccount');
           showToast('تم حفظ الحساب محلياً ✓');
           renderAll(false);
@@ -3013,15 +3031,15 @@
               return;
             }
             saveOwnerAccount({ phone: data.owner.phone, name: data.owner.name, pin, subscription: data.subscription || null });
+            const joinedCount = mergeSyncedJamiyyas([], data.joinedJamiyyas, pin);
             closeModal('modalAccount');
-            showToast('تم إنشاء حسابك بنجاح — أي جمعية تنشئها الآن ستحفظ في حسابك ✓');
+            showToast(joinedCount > 0 ? `تم إنشاء حسابك وربط ${joinedCount} جمعية أنت مشترك فيها تلقائياً ✓` : 'تم إنشاء حسابك بنجاح ✓');
             renderAll(false);
           } else {
             const data = await fetchOwnerJamiyyas(phone, pin);
-            state.memberViewMode = false;
             closeModal('modalAccount');
-            const count = (data.jamiyyas || []).length;
-            showToast(count > 0 ? `أهلاً بك! تم استرجاع ${count} جمعية من السحابة ✓` : 'تم تسجيل الدخول بنجاح ✓');
+            const totalCount = (data.jamiyyas || []).length + (data.joinedJamiyyas || []).length;
+            showToast(totalCount > 0 ? `أهلاً بك! تم استرجاع ${totalCount} جمعية من السحابة ✓` : 'تم تسجيل الدخول بنجاح ✓');
             renderAll(false);
           }
         } catch (err) {
