@@ -1,0 +1,2962 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#059669" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>جمعيتي — إدارة الجمعيات الشهرية</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;600;700&display=swap');
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+      -webkit-text-size-adjust: 100%;
+    }
+    body {
+      font-family: 'Cairo', 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    }
+    @media (min-width: 640px) {
+      body { padding-bottom: 3.5rem; }
+    }
+    /* Prevent iOS Safari from auto-zooming when tapping inputs or selects */
+    @media (max-width: 767px) {
+      input, select, textarea {
+        font-size: 16px !important;
+      }
+    }
+    .num-font {
+      font-family: 'Inter', 'Cairo', sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    .tab-active {
+      background-color: #059669;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(5, 150, 105, 0.25);
+    }
+    .modal-backdrop {
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(3px);
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade {
+      animation: fadeIn 0.2s ease-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- Top Header (Adapts automatically: 2-row compact on Phone, 1-row on iPad & iMac) -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-8 py-2.5 sm:py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
+      <!-- Row 1 on Phone: Brand + Account + New Button -->
+      <div class="flex items-center justify-between gap-2 min-w-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <i data-lucide="wallet" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
+              <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 num-font">v3.2</span>
+            </div>
+            <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
+          </div>
+        </div>
+
+        <!-- Quick Actions visible on Phone top-right, hidden on md+ (shown in right group) -->
+        <div class="flex items-center gap-1.5 md:hidden shrink-0">
+          <button id="btnOpenNotifMobile" type="button" title="الإشعارات والتذكيرات" class="relative p-2 rounded-xl border border-slate-200 bg-white text-slate-700">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+            <span id="notifBadgeMobile" class="hidden absolute -top-1 -left-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center num-font">0</span>
+          </button>
+          <button id="btnOpenAccountMobile" type="button" title="حسابي" class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-800">
+            <i data-lucide="user-circle" class="w-4 h-4 text-emerald-600"></i>
+            <span id="accountBtnLabelMobile" class="max-w-[72px] truncate">حسابي</span>
+          </button>
+          <button id="btnOpenNewJamiyyaMobile" type="button" class="admin-only inline-flex items-center gap-1 text-xs font-bold px-2.5 py-2 rounded-xl bg-emerald-600 text-white shadow-xs">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>جديدة</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2 on Phone / Right side on iPad & iMac: Selector + Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2 w-full md:w-auto">
+        <select id="jamiyyaSelector" aria-label="اختيار الجمعية" class="flex-1 md:flex-none min-w-0 text-sm font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-800 rounded-xl px-2.5 py-2 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 md:w-52 lg:w-60 truncate">
+        </select>
+
+        <button id="btnOpenNotif" type="button" title="الإشعارات وتذكير المتأخرين" class="hidden md:inline-flex relative items-center justify-center p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition shrink-0">
+          <i data-lucide="bell" class="w-4 h-4"></i>
+          <span id="notifBadge" class="hidden absolute -top-1 -left-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center num-font">0</span>
+        </button>
+
+        <button id="btnOpenAccount" type="button" title="حساب المدير (استرجاع جمعياتك من أي جهاز)" class="hidden md:inline-flex items-center gap-1.5 text-sm font-bold px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 transition shrink-0">
+          <i data-lucide="user-circle" class="w-4 h-4 text-emerald-600"></i>
+          <span id="accountBtnLabel" class="max-w-[110px] truncate">حسابي</span>
+        </button>
+
+        <button id="btnCopyMemberLink" type="button" title="نسخ رابط المشتركين (للقراءة فقط)" class="admin-only inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-semibold px-2.5 sm:px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 transition shrink-0">
+          <i data-lucide="link" class="w-4 h-4"></i>
+          <span class="hidden lg:inline">رابط المشتركين</span>
+        </button>
+
+        <button id="btnToggleViewMode" type="button" title="تبديل بين وضع المدير ووضع عرض المشتركين" class="inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-semibold px-2.5 sm:px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition shrink-0">
+          <i data-lucide="eye" class="w-4 h-4"></i>
+          <span id="viewModeLabel" class="hidden lg:inline">وضع المشترك</span>
+        </button>
+
+        <button id="btnOpenNewJamiyya" type="button" class="admin-only hidden md:inline-flex items-center gap-1.5 text-sm font-bold px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition shrink-0">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>جمعية جديدة</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Read-only Member Banner -->
+    <div id="memberModeBanner" class="hidden bg-amber-50 border-t border-amber-200 px-4 py-2 text-center text-xs sm:text-sm text-amber-900 font-semibold flex flex-wrap items-center justify-center gap-2">
+      <span>أنت الآن في <strong>وضع المشترك (للقراءة فقط)</strong> — يمكنك متابعة جدولك أو تقديم طلب تبديل دور بإذن المدير.</span>
+      <button id="btnBannerRequestSwap" type="button" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition">طلب تبديل دور</button>
+      <button id="btnExitMemberMode" type="button" class="underline font-bold text-amber-900 hover:text-amber-950 text-xs">دخول المدير</button>
+    </div>
+
+    <!-- Expired Subscription Banner -->
+    <div id="expiredPlanBanner" class="hidden bg-rose-50 border-t border-rose-200 px-4 py-2.5 text-center text-xs sm:text-sm text-rose-900 font-semibold flex flex-wrap items-center justify-center gap-2">
+      <span>انتهت فترتك التجريبية المجانية — بياناتك محفوظة للقراءة فقط. جدّد باقة <strong>Pro ($3 / شهر)</strong> للاستمرار بالتعديل وتسجيل الدفعات.</span>
+      <button id="btnBannerRenewPro" type="button" class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition">تفعيل Pro الآن</button>
+    </div>
+  </header>
+
+  <!-- Main Container (Phone: full width | iPad: spacious | iMac: wide 2-column dashboard) -->
+  <main class="w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-8 pt-3 sm:pt-5 space-y-4">
+
+    <!-- Admin Pending Swap Requests Alert -->
+    <section id="adminRequestsPanel" class="hidden bg-amber-50/90 border border-amber-300 rounded-2xl p-4 shadow-xs space-y-3 animate-fade">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="bell-ring" class="w-4 h-4"></i>
+          </span>
+          <div>
+            <h2 class="text-sm font-extrabold text-amber-950">طلبات تبديل الأدوار بانتظار موافقتك (<span id="pendingReqCount" class="num-font">0</span>)</h2>
+            <p class="text-[11px] text-amber-800">لا يتغير أي دور إلا بعد موافقتك؛ يمكنك الموافقة والتبديل فوراً أو الرفض مع رد جاهز على واتساب.</p>
+          </div>
+        </div>
+      </div>
+      <div id="pendingRequestsList" class="space-y-2">
+        <!-- Dynamically populated -->
+      </div>
+    </section>
+
+    <!-- KPI Summary Strip -->
+    <section id="kpiStrip" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs">
+        <div class="text-xs text-slate-500 font-semibold mb-1">قيمة القبض الشهري</div>
+        <div id="kpiPot" class="text-xl sm:text-2xl font-extrabold text-emerald-700 num-font">$0</div>
+        <div id="kpiShareInfo" class="text-[11px] text-slate-400 mt-0.5">—</div>
+      </div>
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs">
+        <div class="text-xs text-slate-500 font-semibold mb-1">مدة الجمعية</div>
+        <div id="kpiDuration" class="text-xl sm:text-2xl font-extrabold text-slate-800 num-font">0 شهر</div>
+        <div id="kpiDateRange" class="text-[11px] text-slate-400 mt-0.5 truncate">—</div>
+      </div>
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs">
+        <div class="text-xs text-slate-500 font-semibold mb-1">تم تجميعه هذا الشهر</div>
+        <div id="kpiCollected" class="text-xl sm:text-2xl font-extrabold text-blue-700 num-font">$0</div>
+        <div id="kpiRemaining" class="text-[11px] text-slate-400 mt-0.5">—</div>
+      </div>
+      <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs">
+        <div class="text-xs text-slate-500 font-semibold mb-1">الأشهر المنجزة</div>
+        <div id="kpiCompletedMonths" class="text-xl sm:text-2xl font-extrabold text-slate-800 num-font">0 / 0</div>
+        <div id="kpiTotalMembers" class="text-[11px] text-slate-400 mt-0.5">—</div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs (iPad & iMac) -->
+    <nav class="hidden sm:grid bg-white p-1.5 rounded-2xl border border-slate-200/80 grid-cols-3 gap-1.5 shadow-xs" aria-label="أقسام التطبيق">
+      <button type="button" data-tab="dashboard" class="tab-btn tab-active py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition">
+        <i data-lucide="calendar-check" class="w-4 h-4"></i>
+        <span>الشهر الحالي</span>
+      </button>
+      <button type="button" data-tab="schedule" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 flex items-center justify-center gap-1.5 transition">
+        <i data-lucide="list-ordered" class="w-4 h-4"></i>
+        <span>الجدول والقرعة</span>
+        <span id="scheduleTabBadge" class="hidden text-[10px] font-extrabold bg-rose-500 text-white px-1.5 py-0.5 rounded-full num-font">0</span>
+      </button>
+      <button type="button" data-tab="members" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 flex items-center justify-center gap-1.5 transition">
+        <i data-lucide="users" class="w-4 h-4"></i>
+        <span>الأسهم والإعدادات</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: DASHBOARD -->
+    <section id="tab-dashboard" class="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-start animate-fade">
+      <!-- Month Switcher & Recipient Card -->
+      <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-xs space-y-4 lg:sticky lg:top-20">
+        <div class="flex items-center justify-between gap-2">
+          <button id="btnPrevMonth" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold transition disabled:opacity-40">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            <span>السابق</span>
+          </button>
+
+          <div class="text-center">
+            <div class="flex items-center justify-center gap-1.5 flex-wrap mb-1">
+              <span id="currentMonthBadge" class="text-xs font-bold text-emerald-700 bg-emerald-50 inline-block px-2.5 py-0.5 rounded-full">الشهر 1 من 10</span>
+              <span id="monthTimingBadge" class="hidden text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200">لم يبدأ بعد</span>
+            </div>
+            <h2 id="currentMonthTitle" class="text-base sm:text-lg font-extrabold text-slate-900">—</h2>
+          </div>
+
+          <button id="btnNextMonth" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold transition disabled:opacity-40">
+            <span>التالي</span>
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Recipient Highlight -->
+        <div id="recipientBox" class="rounded-2xl p-4 bg-gradient-to-l from-emerald-50 to-teal-50/70 border border-emerald-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
+              <i data-lucide="award" class="w-4 h-4"></i>
+              <span>صاحب الدور (المستلم هذا الشهر)</span>
+            </div>
+            <div id="recipientNames" class="text-lg sm:text-xl font-extrabold text-slate-900">—</div>
+            <div id="recipientAmountNote" class="text-xs text-slate-600">—</div>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="btnTogglePayout" type="button" class="admin-only inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition shadow-sm w-full sm:w-auto">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+              <span id="payoutBtnText">تأكيد تسليم القبض</span>
+            </button>
+            <span id="payoutReadonlyBadge" class="hidden text-xs font-bold px-3 py-1.5 rounded-full"></span>
+          </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs sm:text-sm font-bold">
+            <span class="text-slate-700">نسبة التحصيل لهذا الشهر</span>
+            <span id="progressText" class="text-emerald-700 num-font">0%</span>
+          </div>
+          <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden border border-slate-200/60">
+            <div id="progressBar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Payments List Card -->
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-xs space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" data-filter="all" class="filter-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white transition">الكل (<span id="countAll" class="num-font">0</span>)</button>
+            <button type="button" data-filter="paid" class="filter-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">مكتمل (<span id="countPaid" class="num-font">0</span>)</button>
+            <button type="button" data-filter="partial" class="filter-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">دفعة جزئية (<span id="countPartial" class="num-font">0</span>)</button>
+            <button type="button" data-filter="unpaid" class="filter-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition"><span id="unpaidFilterLabel">متأخرون</span> (<span id="countUnpaid" class="num-font">0</span>)</button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1 sm:w-44">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2"></i>
+              <input id="searchPayments" type="text" placeholder="بحث بالاسم..." class="w-full pr-8 pl-2.5 py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <button id="btnShareSummary" type="button" title="نسخ ملخص الشهر لمجموعة واتساب" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold shrink-0 transition">
+              <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+              <span>ملخص واتساب</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="paymentsList" class="divide-y divide-slate-100">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: SCHEDULE & DRAW -->
+    <section id="tab-schedule" class="hidden space-y-4 animate-fade">
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">جدول الأدوار الشهري</h2>
+            <p class="text-xs text-slate-500">اضغط على أي شهر لعرض دفعاته. لا يتبدّل أي دور إلا بموافقة مدير الجمعية.</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="btnMemberRequestSwap" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs sm:text-sm font-bold transition">
+              <i data-lucide="hand" class="w-4 h-4"></i>
+              <span>طلب تبديل دور</span>
+            </button>
+            <button id="btnRunLottery" type="button" class="admin-only inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold shadow-xs transition">
+              <i data-lucide="shuffle" class="w-4 h-4"></i>
+              <span>قرعة عشوائية</span>
+            </button>
+            <button id="btnOpenSwapModal" type="button" class="admin-only inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-bold shadow-xs transition">
+              <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
+              <span>تبديل مباشر</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="scheduleList" class="space-y-2.5">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+
+      <!-- Recent Swap Requests Log (Visible to members & admin) -->
+      <div id="swapHistoryCard" class="hidden bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs space-y-3">
+        <h3 class="text-sm font-extrabold text-slate-800">سجل طلبات تبديل الأدوار</h3>
+        <div id="swapHistoryList" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MEMBERS & SETTINGS -->
+    <section id="tab-members" class="hidden space-y-4 animate-fade">
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">الأسهم والمشتركون</h2>
+            <p class="text-xs text-slate-500">يمكن للشخص الواحد أخذ أكثر من سهم، أو تشارك شخصين بنصف سهم (0.5) في نفس الشهر.</p>
+          </div>
+          <button id="btnOpenAddShare" type="button" class="admin-only inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-xs transition">
+            <i data-lucide="user-plus" class="w-4 h-4"></i>
+            <span>إضافة سهم / مشترك</span>
+          </button>
+        </div>
+
+        <div id="membersList" class="divide-y divide-slate-100">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+
+      <!-- Edit Jam'iyya Settings Card -->
+      <div class="admin-only bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs space-y-3.5">
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-900">تعديل إعدادات الجمعية وتاريخ البداية</h3>
+          <p class="text-xs text-slate-500 mt-0.5">يمكنك تغيير شهر البداية أو قيمة السهم في أي وقت وسيتم تحديث جدول الأشهر تلقائياً.</p>
+        </div>
+        <form id="formEditSettings" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1">اسم الجمعية</label>
+            <input id="editJamName" type="text" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">شهر بداية الجمعية</label>
+            <input id="editStartMonth" type="month" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl num-font focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">قيمة السهم</label>
+              <input id="editShareAmount" type="number" min="1" step="any" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl num-font focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">العملة</label>
+              <select id="editCurrency" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="$">دولار ($)</option>
+                <option value="ل.ل">ليرة لبنانية (ل.ل)</option>
+                <option value="€">يورو (€)</option>
+              </select>
+            </div>
+          </div>
+          <div class="sm:col-span-2 flex justify-end">
+            <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-xs transition">
+              <i data-lucide="save" class="w-4 h-4"></i>
+              <span>حفظ التعديلات</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Backup & Danger Zone -->
+      <div class="admin-only bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs space-y-3">
+        <h3 class="text-sm font-extrabold text-slate-800">النسخ الاحتياطي وحذف الجمعية</h3>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnExportJson" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-bold transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>تصدير نسخة احتياطية (JSON)</span>
+          </button>
+          <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-bold transition cursor-pointer">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            <span>استيراد نسخة (JSON)</span>
+            <input id="inputImportJson" type="file" accept="application/json,.json" class="hidden" />
+          </label>
+          <button id="btnDeleteJamiyya" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-bold transition mr-auto">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+            <span>حذف هذه الجمعية</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar (Phone only < 640px) -->
+  <nav class="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-2 pt-1.5" style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom));" aria-label="التنقل السفلي">
+    <div class="grid grid-cols-3 gap-1">
+      <button type="button" data-tab="dashboard" class="tab-btn tab-active py-2 px-1 rounded-xl text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 transition">
+        <i data-lucide="calendar-check" class="w-4 h-4"></i>
+        <span>الشهر الحالي</span>
+      </button>
+      <button type="button" data-tab="schedule" class="tab-btn py-2 px-1 rounded-xl text-[11px] font-bold text-slate-600 flex flex-col items-center justify-center gap-0.5 transition relative">
+        <i data-lucide="list-ordered" class="w-4 h-4"></i>
+        <span>الجدول والقرعة</span>
+        <span id="scheduleTabBadgeMobile" class="hidden absolute top-1 left-4 text-[9px] font-extrabold bg-rose-500 text-white px-1.5 py-0.2 rounded-full num-font">0</span>
+      </button>
+      <button type="button" data-tab="members" class="tab-btn py-2 px-1 rounded-xl text-[11px] font-bold text-slate-600 flex flex-col items-center justify-center gap-0.5 transition">
+        <i data-lucide="users" class="w-4 h-4"></i>
+        <span>الأسهم والإعدادات</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- MODAL: Notifications & Bulk WhatsApp Reminders -->
+  <div id="modalNotifications" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-md w-full max-h-[88vh] overflow-y-auto p-5 space-y-4 shadow-xl animate-fade">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+          </span>
+          <h3 class="text-base font-extrabold text-slate-900">الإشعارات والتذكيرات</h3>
+        </div>
+        <button type="button" data-close-modal="modalNotifications" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Device Push / PWA Notifications Card -->
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-extrabold text-slate-800">إشعارات الجهاز (شاشة القفل)</span>
+          <span id="pushStatusBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">غير مفعّل</span>
+        </div>
+        <p class="text-[11px] text-slate-500 leading-relaxed">
+          تصلك تنبيهات فورية عند وصول طلب تبديل دور أو تحديث جديد. على الآيفون، أضف الموقع إلى <strong>الشاشة الرئيسية</strong> أولاً لتعمل إشعارات شاشة القفل.
+        </p>
+        <button id="btnEnableDeviceNotif" type="button" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+          تفعيل إشعارات الجهاز 🔔
+        </button>
+      </div>
+
+      <!-- Quick Bulk WhatsApp Reminders (Admin only) -->
+      <div id="notifRemindersBox" class="admin-only space-y-2">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-extrabold text-slate-800">تذكير سريع للمتأخرين هذا الشهر (<span id="notifUnpaidCount" class="num-font">0</span>)</h4>
+        </div>
+        <div id="notifUnpaidList" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+      </div>
+
+      <!-- Activity Feed -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-extrabold text-slate-800">آخر التنبيهات والأحداث</h4>
+          <button id="btnMarkAllRead" type="button" class="text-[11px] font-bold text-emerald-700 hover:underline">تحديد الكل كمقروء</button>
+        </div>
+        <div id="notifFeedList" class="divide-y divide-slate-100 max-h-52 overflow-y-auto rounded-xl border border-slate-200/70 bg-white px-3"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Partial / Daily Payment -->
+  <div id="modalPayment" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-xl animate-fade">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 id="payModalTitle" class="text-base font-extrabold text-slate-900">تسجيل دفعة</h3>
+          <p id="payModalSubtitle" class="text-xs text-slate-500 mt-0.5">—</p>
+        </div>
+        <button type="button" data-close-modal="modalPayment" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Member Month Progress Summary -->
+      <div class="grid grid-cols-3 gap-2 text-center">
+        <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
+          <div class="text-[11px] text-slate-500 font-semibold">القسط المطلوب</div>
+          <div id="payModalDue" class="text-sm font-extrabold text-slate-900 num-font mt-0.5">$0</div>
+        </div>
+        <div class="bg-emerald-50 rounded-xl p-2.5 border border-emerald-200/70">
+          <div class="text-[11px] text-emerald-700 font-semibold">المدفوع</div>
+          <div id="payModalPaid" class="text-sm font-extrabold text-emerald-700 num-font mt-0.5">$0</div>
+        </div>
+        <div class="bg-amber-50 rounded-xl p-2.5 border border-amber-200/70">
+          <div class="text-[11px] text-amber-800 font-semibold">المتبقي</div>
+          <div id="payModalRem" class="text-sm font-extrabold text-amber-800 num-font mt-0.5">$0</div>
+        </div>
+      </div>
+
+      <!-- Member Payment Cadence Strip -->
+      <div class="flex items-center justify-between gap-2 bg-sky-50/80 border border-sky-200 rounded-xl px-3 py-2">
+        <div class="min-w-0">
+          <div class="text-[11px] font-bold text-sky-900">نظام الدفع المعتمد لهذا المشترك</div>
+          <div id="payModalCadenceHint" class="text-[11px] text-sky-700 mt-0.5">—</div>
+        </div>
+        <select id="payModalPlanSelect" class="admin-only text-xs font-bold bg-white border border-sky-200 text-sky-900 rounded-lg px-2 py-1.5 focus:outline-none">
+          <option value="monthly">شهري</option>
+          <option value="weekly">أسبوعي</option>
+          <option value="daily">يومي</option>
+        </select>
+      </div>
+
+      <!-- Add Payment Form (Admin only) -->
+      <form id="formAddPayment" class="admin-only space-y-3 bg-slate-50/80 p-3.5 rounded-2xl border border-slate-200/70">
+        <input id="payModalShareId" type="hidden" value="" />
+        <button id="btnPayCadenceInstallment" type="button" class="hidden w-full py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-sky-600 hover:bg-sky-700 text-white shadow-xs transition">
+          تسجيل دفعة الآن
+        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnModePartial" type="button" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-500 text-white shadow-xs transition">
+            دفع جزئي (مبلغ مخصص)
+          </button>
+          <button id="btnPayFullRemaining" type="button" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition disabled:opacity-40">
+            دفع كامل ✓
+          </button>
+        </div>
+        <div id="partialInputWrap" class="space-y-2.5 pt-1">
+          <label class="block text-xs font-bold text-slate-700">كم دفع الشخص الآن؟ (دفعة جزئية)</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="payModalAmount" type="number" min="0.1" step="any" required placeholder="اكتب المبلغ المدفوع الآن..." class="w-full px-3 py-2.5 text-sm bg-white border-2 border-amber-300 rounded-xl num-font focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            <input id="payModalNote" type="text" placeholder="ملاحظة (اختياري: يومي، كاش...)" class="w-full px-3 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold shadow-xs transition">
+            تسجيل الدفعة الجزئية ✓
+          </button>
+        </div>
+      </form>
+
+      <!-- Payment Logs History -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-extrabold text-slate-700">سجل الدفعات لهذا الشهر</h4>
+          <button id="btnClearMonthPayment" type="button" class="admin-only text-[11px] font-bold text-rose-600 hover:underline">تصفير دفعات الشهر</button>
+        </div>
+        <div id="payModalLogs" class="divide-y divide-slate-100 max-h-48 overflow-y-auto rounded-xl border border-slate-200/70 bg-white px-3">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Member Request Swap -->
+  <div id="modalRequestSwap" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl animate-fade">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-extrabold text-slate-900">طلب تبديل دور (بإذن المدير)</h3>
+        <button type="button" data-close-modal="modalRequestSwap" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="formRequestSwap" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">اسمك في الجمعية</label>
+          <select id="reqShareId" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">الشهر الذي ترغب بالتبديل إليه</label>
+          <select id="reqToMonth" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">سبب الطلب (اختياري — يظهر للمدير)</label>
+          <textarea id="reqNote" rows="2" placeholder="مثال: عندي ظرف طارئ هذا الشهر ومحتاج أقدّم دوري..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+        </div>
+        <div class="bg-slate-50 rounded-xl p-2.5 text-[11px] text-slate-600 leading-relaxed">
+          سيصل طلبك إلى مدير الجمعية للمراجعة؛ إما أن يوافق ويبدّل الدور مباشرة أو يرد عليك عبر واتساب.
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" data-close-modal="modalRequestSwap" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold">إلغاء</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold shadow-sm">إرسال الطلب للمدير</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Admin Account (Phone + PIN) -->
+  <div id="modalAccount" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl animate-fade">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-extrabold text-slate-900">حساب رئيس الجمعية</h3>
+        <button type="button" data-close-modal="modalAccount" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Logged-out View -->
+      <div id="accountLoggedOutView" class="space-y-3.5">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          سجّل برقم هاتفك ورمز سري (PIN) لتحصل على <strong>شهر مجاني كامل بكل الميزات</strong> وحفظ سحابي لجمعياتك من أي جهاز. (المشتركون لا يحتاجون حساباً — يكفيهم رابط الجمعية).
+        </p>
+
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+          <button id="tabAuthLogin" type="button" class="py-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-xs transition">تسجيل الدخول</button>
+          <button id="tabAuthRegister" type="button" class="py-2 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition">إنشاء حساب جديد</button>
+        </div>
+
+        <form id="formAccountAuth" class="space-y-3">
+          <div id="authNameWrap" class="hidden">
+            <label class="block text-xs font-bold text-slate-700 mb-1">اسمك (اختياري)</label>
+            <input id="authName" type="text" placeholder="مثال: عبد الله جابر" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">رقم الهاتف</label>
+            <input id="authPhone" type="tel" required placeholder="مثال: 70123456" dir="ltr" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl num-font text-left focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الرمز السري (PIN — 4 أرقام على الأقل)</label>
+            <input id="authPin" type="password" required minlength="4" placeholder="••••" dir="ltr" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl num-font text-left focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <button id="btnAuthSubmit" type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-xs transition">
+            دخول واسترجاع جمعياتي
+          </button>
+        </form>
+      </div>
+
+      <!-- Logged-in View -->
+      <div id="accountLoggedInView" class="hidden space-y-3.5 max-h-[75vh] overflow-y-auto pl-0.5">
+        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+          <div class="space-y-0.5 min-w-0">
+            <div id="loggedInName" class="text-base font-extrabold text-slate-900 truncate">—</div>
+            <div id="loggedInPhone" class="text-xs text-slate-600 num-font" dir="ltr">—</div>
+          </div>
+          <span id="subPlanBadge" class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-600 text-white shrink-0">تجربة مجانية</span>
+        </div>
+
+        <!-- Subscription Status & Redeem Code (Hidden for Lifetime Pro) -->
+        <div id="subRedeemBox" class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-bold text-slate-700">حالة الاشتراك</span>
+            <span id="subDaysText" class="font-extrabold text-emerald-700">—</span>
+          </div>
+          <form id="formRedeemCode" class="flex items-center gap-2">
+            <input id="inputRedeemCode" type="text" required placeholder="أدخل كود التفعيل (JAM-XXXX-XXXX)" dir="ltr" class="flex-1 px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl num-font text-left uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 transition">تفعيل</button>
+          </form>
+          <a id="linkBuyProWhatsApp" href="https://wa.me/96179117048" target="_blank" rel="noopener noreferrer" class="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition">
+            <i data-lucide="message-circle" class="w-4 h-4"></i>
+            <span>اطلب كود تفعيل Pro ($3 / شهر) عبر واتساب</span>
+          </a>
+        </div>
+
+        <!-- Super Admin Panel (Visible ONLY to Owner Abdullah) -->
+        <div id="superAdminPanel" class="hidden bg-amber-50/80 border border-amber-300 rounded-2xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-xs font-extrabold text-amber-950">👑 لوحة المالك — توليد أكواد Pro</h4>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white">Pro دائم</span>
+          </div>
+          <form id="formGenerateCode" class="flex items-center gap-2">
+            <select id="genCodeDays" class="px-2.5 py-2 text-xs bg-white border border-amber-200 rounded-xl font-bold">
+              <option value="30">30 يوم ($3)</option>
+              <option value="90">3 شهور</option>
+              <option value="365">سنة كاملة</option>
+            </select>
+            <input id="genCodeNote" type="text" placeholder="اسم الزبون (اختياري)" class="flex-1 px-2.5 py-2 text-xs bg-white border border-amber-200 rounded-xl focus:outline-none" />
+            <button type="submit" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 transition">توليد كود</button>
+          </form>
+          <div id="generatedCodesList" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btnSyncNow" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition">
+            تحديث جمعياتي
+          </button>
+          <button id="btnLogoutAccount" type="button" class="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-bold transition">
+            خروج
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Admin PIN Auth (Online Mode) -->
+  <div id="modalAdminAuth" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl animate-fade">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-extrabold text-slate-900">دخول مدير الجمعية</h3>
+        <button type="button" data-close-modal="modalAdminAuth" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="formAdminAuth" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">أدخل الرمز السري للمدير (PIN)</label>
+          <input id="inputAdminPin" type="password" required placeholder="••••" dir="ltr" class="w-full px-3 py-2.5 text-center tracking-widest text-base border border-slate-200 rounded-xl num-font focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="flex items-center justify-end gap-2">
+          <button type="button" data-close-modal="modalAdminAuth" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold">إلغاء</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">دخول</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: New Jam'iyya -->
+  <div id="modalNewJamiyya" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-xl animate-fade">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-extrabold text-slate-900">إنشاء جمعية جديدة</h3>
+        <button type="button" data-close-modal="modalNewJamiyya" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="formNewJamiyya" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">اسم الجمعية</label>
+          <input id="newName" type="text" required placeholder="مثال: جمعية الحارة - 2027" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">قيمة السهم الشهري</label>
+            <input id="newShareAmount" type="number" min="1" step="any" value="10" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl num-font focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">العملة</label>
+            <select id="newCurrency" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="$">دولار ($)</option>
+              <option value="ل.ل">ليرة لبنانية (ل.ل)</option>
+              <option value="€">يورو (€)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">عدد الأسهم (الأشهر)</label>
+            <input id="newTotalShares" type="number" min="2" max="36" value="10" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl num-font focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">شهر البداية</label>
+            <input id="newStartMonth" type="month" value="2026-12" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl num-font focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">رمز المدير السري (PIN — لحماية التعديل أونلاين)</label>
+          <input id="newAdminPin" type="text" value="1234" minlength="4" required dir="ltr" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl num-font text-left focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="bg-emerald-50 rounded-xl p-3 text-xs text-emerald-900 font-semibold flex items-center justify-between">
+          <span>إجمالي القبض الشهري المحسوب:</span>
+          <span id="newPreviewPot" class="text-base font-extrabold num-font">$100</span>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">أسماء المشتركين (اختياري — اسم في كل سطر)</label>
+          <textarea id="newNamesList" rows="4" placeholder="أبو أحمد&#10;أم محمد&#10;خالد&#10;(إذا تركته فارغاً سيتم توليد أسماء افتراضية يمكنك تعديلها لاحقاً)" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+        </div>
+        <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+          <input id="newShuffleNow" type="checkbox" class="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4" />
+          <span>توزيع الأدوار بالقرعة العشوائية فور الإنشاء</span>
+        </label>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="modalNewJamiyya" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold">إلغاء</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm">إنشاء الجمعية</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Add / Edit Share -->
+  <div id="modalShare" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl animate-fade">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 id="modalShareTitle" class="text-base font-extrabold text-slate-900">إضافة سهم جديد</h3>
+        <button type="button" data-close-modal="modalShare" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="formShare" class="space-y-3.5">
+        <input id="shareEditId" type="hidden" value="" />
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">اسم المشترك</label>
+          <input id="shareName" type="text" required placeholder="مثال: أبو سامي" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">رقم واتساب (للمدير فقط — مع رمز الدولة مثل 961...)</label>
+          <input id="sharePhone" type="tel" placeholder="96170123456" dir="ltr" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl num-font text-left focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">حصة السهم</label>
+            <select id="shareRatio" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="1">سهم كامل (1)</option>
+              <option value="0.5">نصف سهم (0.5)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">شهر القبض (الدور)</label>
+            <select id="shareTurnIndex" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">نظام الدفع والتنبيهات لهذا المشترك</label>
+          <select id="sharePayPlan" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="monthly">شهري (دفعة واحدة بالشهر)</option>
+            <option value="weekly">أسبوعي (4 دفعات بالشهر — تنبيه بالأيام المتبقية)</option>
+            <option value="daily">يومي (دفعة يومية — تنبيه يومي بمهلة اليوم)</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="modalShare" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold">إلغاء</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm">حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Direct Admin Swap Turns -->
+  <div id="modalSwap" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl animate-fade">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-extrabold text-slate-900">تبديل دورين بين شهرين (مباشر)</h3>
+        <button type="button" data-close-modal="modalSwap" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="formSwap" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">الدور الأول</label>
+          <select id="swapMonthA" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">الدور الثاني</label>
+          <select id="swapMonthB" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="modalSwap" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold">إلغاء</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold shadow-sm">تنفيذ التبديل</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Confirm Action -->
+  <div id="modalConfirm" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl animate-fade">
+      <h3 id="confirmTitle" class="text-base font-extrabold text-slate-900">تأكيد العملية</h3>
+      <p id="confirmMessage" class="text-sm text-slate-600 leading-relaxed"></p>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="btnConfirmCancel" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold">إلغاء</button>
+        <button id="btnConfirmOk" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 max-w-[92vw] text-center">
+    <span id="toastText"></span>
+  </div>
+
+  <script>
+    (function () {
+      // ============================================================
+      // رابط Cloudflare Worker: اتركه فارغاً للتجربة المحلية،
+      // وعند الإطلاق ضع رابط الـ Worker الخاص بك مثل:
+      // const API_BASE_URL = 'https://jamiyya-api.YOUR_NAME.workers.dev';
+      // ============================================================
+      const API_BASE_URL = 'https://jamiyya-api.abdullahjaber1452003.workers.dev';
+
+      const STORAGE_KEY = 'jamiyya_app_state_v2';
+      const PIN_STORAGE_KEY = 'jamiyya_admin_pins_v2';
+      const ACCOUNT_STORAGE_KEY = 'jamiyya_owner_account_v2';
+      let authModalMode = 'login';
+
+      function getOwnerAccount() {
+        try {
+          const raw = localStorage.getItem(ACCOUNT_STORAGE_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function saveOwnerAccount(acc) {
+        try {
+          if (acc) localStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(acc));
+          else localStorage.removeItem(ACCOUNT_STORAGE_KEY);
+        } catch (e) {}
+      }
+
+      function isPlanExpired() {
+        const owner = getOwnerAccount();
+        if (!owner || !owner.subscription) return false;
+        return owner.subscription.plan === 'expired' || owner.subscription.isPro === false;
+      }
+
+      function guardProWrite() {
+        if (isPlanExpired()) {
+          showToast('انتهت فترتك التجريبية — جدّد باقة Pro ($3/شهر) للمتابعة');
+          openAccountModal();
+          return false;
+        }
+        return true;
+      }
+
+      function getAuthHeaders(jamId) {
+        const headers = { 'Content-Type': 'application/json' };
+        const owner = getOwnerAccount();
+        if (owner && owner.phone && owner.pin) {
+          headers['X-Owner-Phone'] = owner.phone;
+          headers['X-Owner-Pin'] = owner.pin;
+        }
+        if (jamId) {
+          const pin = getSavedPins()[jamId];
+          if (pin) headers['X-Admin-Pin'] = pin;
+        }
+        return headers;
+      }
+      const AR_MONTHS = [
+        'كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران',
+        'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'
+      ];
+
+      let confirmCallback = null;
+      let toastTimer = null;
+
+      function isOnlineMode() {
+        return Boolean(API_BASE_URL && API_BASE_URL.startsWith('https://'));
+      }
+
+      function getSavedPins() {
+        try {
+          return JSON.parse(localStorage.getItem(PIN_STORAGE_KEY) || '{}');
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function saveAdminPin(jamId, pin) {
+        try {
+          const pins = getSavedPins();
+          pins[jamId] = pin;
+          localStorage.setItem(PIN_STORAGE_KEY, JSON.stringify(pins));
+        } catch (e) {}
+      }
+
+      const READ_NOTIF_KEY = 'jamiyya_read_notif_v3';
+
+      function getReadNotifMap() {
+        try { return JSON.parse(localStorage.getItem(READ_NOTIF_KEY) || '{}'); } catch (e) { return {}; }
+      }
+
+      function markNotificationsRead(jam) {
+        try {
+          const map = getReadNotifMap();
+          const latest = (jam.notifications && jam.notifications[0]) ? jam.notifications[0].id : 'none';
+          map[jam.id] = latest;
+          localStorage.setItem(READ_NOTIF_KEY, JSON.stringify(map));
+        } catch (e) {}
+      }
+
+      function getUnreadCount(jam) {
+        const list = jam.notifications || [];
+        const pendingSwaps = (!state.memberViewMode) ? (jam.swapRequests || []).filter(r => r.status === 'pending').length : 0;
+        const lastReadId = getReadNotifMap()[jam.id];
+        let unreadFeed = 0;
+        for (const item of list) {
+          if (item.id === lastReadId) break;
+          unreadFeed++;
+        }
+        return Math.max(unreadFeed, pendingSwaps);
+      }
+
+      async function sendDeviceNotification(title, body) {
+        try {
+          if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+          if ('serviceWorker' in navigator) {
+            const reg = await navigator.serviceWorker.getRegistration();
+            if (reg && reg.showNotification) {
+              await reg.showNotification(title, { body, dir: 'rtl', lang: 'ar' });
+              return;
+            }
+          }
+          new Notification(title, { body, dir: 'rtl', lang: 'ar' });
+        } catch (e) {}
+      }
+
+      function pushJamNotification(jam, type, text, triggerDevice) {
+        if (!Array.isArray(jam.notifications)) jam.notifications = [];
+        jam.notifications.unshift({
+          id: 'ntf_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+          type,
+          text,
+          createdAt: new Date().toISOString()
+        });
+        jam.notifications = jam.notifications.slice(0, 40);
+        if (triggerDevice) sendDeviceNotification('جمعيتي', text);
+      }
+
+      function createDefaultState() {
+        const sampleId = 'jam_sample_1';
+        const shares = [
+          { id: 's1', name: 'أبو أحمد', phone: '96170111222', ratio: 1, turnIndex: 0 },
+          { id: 's2', name: 'أم محمد', phone: '96170222333', ratio: 1, turnIndex: 1 },
+          { id: 's3', name: 'خالد العلي', phone: '96171333444', ratio: 1, turnIndex: 2 },
+          { id: 's4', name: 'سارة حسن', phone: '96176444555', ratio: 1, turnIndex: 3 },
+          { id: 's5', name: 'أبو يوسف', phone: '96170555666', ratio: 1, turnIndex: 4 },
+          { id: 's6', name: 'محمود سعيد', phone: '96171666777', ratio: 1, turnIndex: 5 },
+          { id: 's7', name: 'أم كريم', phone: '96176777888', ratio: 1, turnIndex: 6, payPlan: 'weekly' },
+          { id: 's8', name: 'طارق ناصر', phone: '96170888999', ratio: 1, turnIndex: 7, payPlan: 'daily' },
+          { id: 's9', name: 'فادي عمر', phone: '96171999000', ratio: 1, turnIndex: 8 },
+          { id: 's10', name: 'رامي (نصف سهم)', phone: '96176000111', ratio: 0.5, turnIndex: 9 },
+          { id: 's11', name: 'سامي (نصف سهم)', phone: '96170000222', ratio: 0.5, turnIndex: 9 }
+        ];
+
+        const payments = {
+          '0_s1': true, '0_s2': true, '0_s3': true, '0_s4': true,
+          '0_s5': true, '0_s6': true,
+          '0_s7': {
+            paidAmount: 6,
+            logs: [
+              { id: 'p_demo_1', amount: 3, date: '2026-11-25', note: 'دفعة أولى' },
+              { id: 'p_demo_2', amount: 3, date: '2026-11-28', note: 'دفعة ثانية' }
+            ]
+          },
+          '0_s10': true
+        };
+
+        const swapRequests = [
+          {
+            id: 'req_demo_1',
+            shareId: 's3',
+            requesterName: 'خالد العلي',
+            requesterPhone: '96171333444',
+            fromMonth: 2,
+            toMonth: 1,
+            note: 'عندي التزام عائلي بشباط، هل ممكن أبدّل دوري مع الشهر الثاني؟',
+            status: 'pending',
+            createdAt: new Date().toISOString()
+          }
+        ];
+
+        return {
+          activeJamiyyaId: sampleId,
+          activeTab: 'dashboard',
+          memberViewMode: false,
+          paymentFilter: 'all',
+          searchQuery: '',
+          jamiyyas: [
+            {
+              id: sampleId,
+              name: 'جمعية الحي (نموذج تجريبي)',
+              shareAmount: 10,
+              currency: '$',
+              startMonth: '2026-12',
+              activeMonthIndex: 0,
+              shares,
+              payments,
+              payouts: {},
+              swapRequests
+            }
+          ]
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.jamiyyas) && parsed.jamiyyas.length > 0) {
+              parsed.jamiyyas.forEach(j => {
+                if (!Array.isArray(j.swapRequests)) j.swapRequests = [];
+              });
+              return parsed;
+            }
+          }
+        } catch (e) {}
+        return createDefaultState();
+      }
+
+      function saveLocalState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      let state = loadState();
+
+      function getActiveJamiyya() {
+        const jam = state.jamiyyas.find(j => j.id === state.activeJamiyyaId) || state.jamiyyas[0];
+        if (!Array.isArray(jam.swapRequests)) jam.swapRequests = [];
+        return jam;
+      }
+
+      async function syncActiveJamiyyaToCloud() {
+        saveLocalState();
+        if (!isOnlineMode() || state.memberViewMode) return;
+        const jam = getActiveJamiyya();
+        const owner = getOwnerAccount();
+        const pin = getSavedPins()[jam.id];
+        if (!pin && !owner) return;
+        try {
+          const res = await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(jam.id)}`, {
+            method: 'PUT',
+            headers: getAuthHeaders(jam.id),
+            body: JSON.stringify(jam)
+          });
+          if (res.status === 402) {
+            const owner = getOwnerAccount();
+            if (owner) {
+              owner.subscription = { plan: 'expired', isPro: false, isSuperAdmin: false, daysLeft: 0 };
+              saveOwnerAccount(owner);
+              renderAll(false);
+            }
+            showToast('انتهت الفترة التجريبية — جدّد باقة Pro ($3/شهر) لحفظ التعديلات');
+          }
+        } catch (e) {
+          showToast('تم الحفظ محلياً — تعذر الاتصال بالسحابة حالياً');
+        }
+      }
+
+      function getTotalShares(jam) {
+        const sum = jam.shares.reduce((acc, s) => acc + Number(s.ratio || 1), 0);
+        return Math.round(sum * 100) / 100;
+      }
+
+      function getTotalMonths(jam) {
+        const maxTurn = jam.shares.reduce((m, s) => Math.max(m, Number(s.turnIndex || 0)), 0);
+        const byShares = Math.ceil(getTotalShares(jam));
+        return Math.max(1, byShares, maxTurn + 1);
+      }
+
+      function getPaymentInfo(jam, mIdx, share) {
+        const due = Math.round(Number(share.ratio || 1) * Number(jam.shareAmount || 0) * 100) / 100;
+        const raw = (jam.payments || {})[`${mIdx}_${share.id}`];
+        if (raw === true) {
+          return { due, paidAmount: due, remaining: 0, status: 'paid', logs: [] };
+        }
+        if (raw && typeof raw === 'object') {
+          const paidAmount = Math.round(Number(raw.paidAmount || 0) * 100) / 100;
+          const remaining = Math.max(0, Math.round((due - paidAmount) * 100) / 100);
+          const status = paidAmount >= due && due > 0 ? 'paid' : (paidAmount > 0 ? 'partial' : 'unpaid');
+          const logs = Array.isArray(raw.logs) ? raw.logs : [];
+          return { due, paidAmount, remaining, status, logs };
+        }
+        return { due, paidAmount: 0, remaining: due, status: 'unpaid', logs: [] };
+      }
+
+      function getCadenceDetails(jam, mIdx, share) {
+        const plan = share.payPlan || 'monthly';
+        const info = getPaymentInfo(jam, mIdx, share);
+        const now = new Date();
+        const todayStr = now.toISOString().slice(0, 10);
+        const dayOfMonth = now.getDate();
+        const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+        const paidToday = info.logs.some(l => l.date === todayStr);
+
+        if (plan === 'daily') {
+          const dailyAmt = Math.round((info.due / 30) * 100) / 100;
+          const hoursLeft = Math.max(1, 23 - now.getHours());
+          const statusLine = info.status === 'paid'
+            ? 'أتمّ دفعات الشهر بالكامل ✓'
+            : (paidToday
+                ? `دفع اليوم ✓ • الدفعة اليومية: ${formatMoney(dailyAmt, jam.currency)}`
+                : `دفعة يومية: ${formatMoney(dailyAmt, jam.currency)} • متبقي ${hoursLeft} ساعة لنهاية اليوم`);
+          const waMsg = info.status === 'paid'
+            ? `السلام عليكم ${share.name}، يعطيك العافية، أتممت كامل قسط «${jam.name}» عن شهر ${getMonthLabel(jam.startMonth, mIdx)} ✓.`
+            : `السلام عليكم ${share.name}، تذكير بالدفعة اليومية في «${jam.name}» بقيمة ${formatMoney(dailyAmt, jam.currency)} (معك حتى نهاية اليوم). المدفوع حتى الآن ${formatMoney(info.paidAmount, jam.currency)} والمتبقي من الشهر ${formatMoney(info.remaining, jam.currency)}.`;
+          return {
+            plan,
+            label: 'يومي',
+            badgeCls: 'bg-sky-50 text-sky-700 border-sky-200',
+            installmentAmt: Math.min(info.remaining, dailyAmt),
+            rawInstallment: dailyAmt,
+            statusLine,
+            waMsg,
+            isUrgent: info.status !== 'paid' && !paidToday
+          };
+        }
+
+        if (plan === 'weekly') {
+          const weeklyAmt = Math.round((info.due / 4) * 100) / 100;
+          const weekNum = Math.min(4, Math.ceil(dayOfMonth / 7));
+          const weekEndDay = Math.min(daysInMonth, weekNum * 7);
+          const daysLeftInWeek = Math.max(0, weekEndDay - dayOfMonth);
+          const expectedByWeek = Math.round(weekNum * weeklyAmt * 100) / 100;
+          const weekCovered = info.paidAmount >= expectedByWeek;
+          const dueThisWeek = Math.max(0, Math.round((expectedByWeek - info.paidAmount) * 100) / 100);
+          const daysText = daysLeftInWeek === 0 ? 'اليوم آخر يوم للدفعة الأسبوعية' : (daysLeftInWeek === 1 ? 'متبقي يوم واحد' : `متبقي ${daysLeftInWeek} أيام`);
+          const statusLine = info.status === 'paid'
+            ? 'أتمّ دفعات الشهر بالكامل ✓'
+            : (weekCovered
+                ? `الأسبوع ${weekNum} مدفوع ✓ • الدفعة الأسبوعية: ${formatMoney(weeklyAmt, jam.currency)}`
+                : `الأسبوع ${weekNum}: ${formatMoney(dueThisWeek || weeklyAmt, jam.currency)} • ${daysText}`);
+          const waMsg = info.status === 'paid'
+            ? `السلام عليكم ${share.name}، يعطيك العافية، أتممت كامل قسط «${jam.name}» عن شهر ${getMonthLabel(jam.startMonth, mIdx)} ✓.`
+            : `السلام عليكم ${share.name}، تذكير بالدفعة الأسبوعية (الأسبوع ${weekNum}) في «${jam.name}» بقيمة ${formatMoney(dueThisWeek || weeklyAmt, jam.currency)} — ${daysText} لموعد الدفعة. المدفوع حتى الآن ${formatMoney(info.paidAmount, jam.currency)} من ${formatMoney(info.due, jam.currency)}.`;
+          return {
+            plan,
+            label: 'أسبوعي',
+            badgeCls: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+            installmentAmt: Math.min(info.remaining, dueThisWeek || weeklyAmt),
+            rawInstallment: weeklyAmt,
+            statusLine,
+            waMsg,
+            isUrgent: info.status !== 'paid' && !weekCovered && daysLeftInWeek <= 3
+          };
+        }
+
+        const daysLeftMonth = Math.max(0, daysInMonth - dayOfMonth);
+        const statusLine = info.status === 'paid'
+          ? 'مكتمل الدفع ✓'
+          : (info.status === 'partial'
+              ? `دفع ${formatMoney(info.paidAmount, jam.currency)} من ${formatMoney(info.due, jam.currency)} (متبقي ${formatMoney(info.remaining, jam.currency)})`
+              : `القسط الشهري: ${formatMoney(info.due, jam.currency)} • دوره: الشهر ${Number(share.turnIndex) + 1}`);
+        const waMsg = info.status === 'paid'
+          ? `السلام عليكم ${share.name}، تم استلام كامل قسطك في «${jam.name}» عن شهر ${getMonthLabel(jam.startMonth, mIdx)} بقيمة ${formatMoney(info.due, jam.currency)}. شكراً لالتزامك.`
+          : (info.status === 'partial'
+              ? `السلام عليكم ${share.name}، تم تسجيل دفعاتك في «${jam.name}» عن شهر ${getMonthLabel(jam.startMonth, mIdx)} بمجموع ${formatMoney(info.paidAmount, jam.currency)}، والمتبقي عليك ${formatMoney(info.remaining, jam.currency)} (متبقي ${daysLeftMonth} يوم لنهاية الشهر).`
+              : `السلام عليكم ${share.name}، تذكير لطيف بقسط «${jam.name}» عن شهر ${getMonthLabel(jam.startMonth, mIdx)} بقيمة ${formatMoney(info.due, jam.currency)}.`);
+        return {
+          plan: 'monthly',
+          label: 'شهري',
+          badgeCls: 'bg-slate-100 text-slate-600 border-slate-200',
+          installmentAmt: info.remaining,
+          rawInstallment: info.due,
+          statusLine,
+          waMsg,
+          isUrgent: info.status !== 'paid' && daysLeftMonth <= 3
+        };
+      }
+
+      function formatMoney(amount, currency) {
+        const val = Math.round(Number(amount || 0) * 100) / 100;
+        if (currency === '$') return '$' + val;
+        if (currency === '€') return '€' + val;
+        return val.toLocaleString('en-US') + ' ' + currency;
+      }
+
+      function getCurrentYearMonth() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        return `${y}-${m}`;
+      }
+
+      function getMonthDateObj(startMonthStr, offset) {
+        const parts = (startMonthStr || getCurrentYearMonth()).split('-');
+        const startYear = parseInt(parts[0], 10) || new Date().getFullYear();
+        const startMon = (parseInt(parts[1], 10) || (new Date().getMonth() + 1)) - 1;
+        return new Date(startYear, startMon + offset, 1);
+      }
+
+      function isMonthInFuture(startMonthStr, offset) {
+        const d = getMonthDateObj(startMonthStr, offset);
+        const now = new Date();
+        const curKey = now.getFullYear() * 12 + now.getMonth();
+        const targetKey = d.getFullYear() * 12 + d.getMonth();
+        return targetKey > curKey;
+      }
+
+      function getMonthLabel(startMonthStr, offset) {
+        const date = getMonthDateObj(startMonthStr, offset);
+        return `${AR_MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        document.getElementById('toastText').textContent = msg;
+        toast.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.add('hidden'), 3000);
+      }
+
+      function openConfirm(title, message, okText, okClass, onConfirm) {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        const okBtn = document.getElementById('btnConfirmOk');
+        okBtn.textContent = okText || 'تأكيد';
+        okBtn.className = 'px-4 py-2 rounded-xl text-white text-sm font-bold ' + (okClass || 'bg-rose-600 hover:bg-rose-700');
+        confirmCallback = onConfirm;
+        document.getElementById('modalConfirm').classList.remove('hidden');
+      }
+
+      function closeModal(id) {
+        document.getElementById(id).classList.add('hidden');
+      }
+
+      function copyToClipboard(text, successMsg) {
+        const done = () => showToast(successMsg || 'تم النسخ بنجاح');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+        } else {
+          fallbackCopy(text, done);
+        }
+      }
+
+      function fallbackCopy(text, onDone) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          onDone();
+        } catch (e) {
+          showToast('تعذر النسخ التلقائي');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function buildWhatsAppLink(phone, message) {
+        const cleanPhone = String(phone || '').replace(/[^\d]/g, '');
+        const encoded = encodeURIComponent(message);
+        return cleanPhone ? `https://wa.me/${cleanPhone}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+      }
+
+      function renderAll(shouldSync) {
+        const jam = getActiveJamiyya();
+        const totalShares = getTotalShares(jam);
+        const totalMonths = getTotalMonths(jam);
+        if (jam.activeMonthIndex >= totalMonths) jam.activeMonthIndex = totalMonths - 1;
+        if (jam.activeMonthIndex < 0) jam.activeMonthIndex = 0;
+
+        // Sync badge
+        const badge = document.getElementById('syncModeBadge');
+        const ownerAcc = getOwnerAccount();
+        const accText = ownerAcc ? (ownerAcc.name || ownerAcc.phone) : 'حسابي';
+        const accLabel = document.getElementById('accountBtnLabel');
+        const accLabelMob = document.getElementById('accountBtnLabelMobile');
+        if (accLabel) accLabel.textContent = accText;
+        if (accLabelMob) accLabelMob.textContent = accText;
+        if (isOnlineMode()) {
+          badge.textContent = 'متصل أونلاين';
+          badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+        } else {
+          badge.textContent = 'تجريبي محلي';
+          badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
+        }
+
+        // Selector
+        const sel = document.getElementById('jamiyyaSelector');
+        sel.innerHTML = state.jamiyyas.map(j =>
+          `<option value="${escapeHtml(j.id)}" ${j.id === jam.id ? 'selected' : ''}>${escapeHtml(j.name)}</option>`
+        ).join('');
+
+        // View mode
+        const isMemberMode = Boolean(state.memberViewMode);
+        document.getElementById('memberModeBanner').classList.toggle('hidden', !isMemberMode);
+        document.getElementById('expiredPlanBanner').classList.toggle('hidden', isMemberMode || !isPlanExpired());
+        document.getElementById('viewModeLabel').textContent = isMemberMode ? 'دخول المدير' : 'وضع المشترك';
+        document.querySelectorAll('.admin-only').forEach(el => {
+          el.classList.toggle('hidden', isMemberMode);
+        });
+
+        // Pending swap requests panel (Admin only)
+        const pendingReqs = (jam.swapRequests || []).filter(r => r.status === 'pending');
+        const reqPanel = document.getElementById('adminRequestsPanel');
+        const tabBadge = document.getElementById('scheduleTabBadge');
+        const tabBadgeMob = document.getElementById('scheduleTabBadgeMobile');
+        if (!isMemberMode && pendingReqs.length > 0) {
+          reqPanel.classList.remove('hidden');
+          document.getElementById('pendingReqCount').textContent = pendingReqs.length;
+          tabBadge.textContent = pendingReqs.length;
+          tabBadge.classList.remove('hidden');
+          if (tabBadgeMob) {
+            tabBadgeMob.textContent = pendingReqs.length;
+            tabBadgeMob.classList.remove('hidden');
+          }
+          renderPendingRequests(jam, pendingReqs);
+        } else {
+          reqPanel.classList.add('hidden');
+          tabBadge.classList.add('hidden');
+          if (tabBadgeMob) tabBadgeMob.classList.add('hidden');
+        }
+
+        // Update Notification Bell Badges
+        const unread = getUnreadCount(jam);
+        const nb = document.getElementById('notifBadge');
+        const nbm = document.getElementById('notifBadgeMobile');
+        [nb, nbm].forEach(el => {
+          if (!el) return;
+          if (unread > 0) {
+            el.textContent = unread > 9 ? '9+' : String(unread);
+            el.classList.remove('hidden');
+          } else {
+            el.classList.add('hidden');
+          }
+        });
+
+        // Tabs visibility
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const active = btn.dataset.tab === state.activeTab;
+          btn.classList.toggle('tab-active', active);
+          btn.classList.toggle('text-slate-600', !active);
+          btn.classList.toggle('hover:bg-slate-100', !active);
+        });
+        document.getElementById('tab-dashboard').classList.toggle('hidden', state.activeTab !== 'dashboard');
+        document.getElementById('tab-schedule').classList.toggle('hidden', state.activeTab !== 'schedule');
+        document.getElementById('tab-members').classList.toggle('hidden', state.activeTab !== 'members');
+
+        // KPIs
+        const pot = totalShares * jam.shareAmount;
+        const mIdx = jam.activeMonthIndex;
+        let collected = 0;
+        jam.shares.forEach(s => {
+          const info = getPaymentInfo(jam, mIdx, s);
+          collected += info.paidAmount;
+        });
+        collected = Math.round(collected * 100) / 100;
+        const remaining = Math.max(0, pot - collected);
+        const completedMonthsCount = Object.keys(jam.payouts).filter(k => jam.payouts[k] && Number(k) < totalMonths).length;
+
+        document.getElementById('kpiPot').textContent = formatMoney(pot, jam.currency);
+        document.getElementById('kpiShareInfo').textContent = `${totalShares} سهم × ${formatMoney(jam.shareAmount, jam.currency)}`;
+        document.getElementById('kpiDuration').textContent = `${totalMonths} شهر`;
+        document.getElementById('kpiDateRange').textContent = `${getMonthLabel(jam.startMonth, 0)} ← ${getMonthLabel(jam.startMonth, totalMonths - 1)}`;
+        document.getElementById('kpiCollected').textContent = formatMoney(collected, jam.currency);
+        document.getElementById('kpiRemaining').textContent = remaining > 0 ? `متبقي ${formatMoney(remaining, jam.currency)}` : 'مكتمل التحصيل ✓';
+        document.getElementById('kpiCompletedMonths').textContent = `${completedMonthsCount} / ${totalMonths}`;
+        document.getElementById('kpiTotalMembers').textContent = `${jam.shares.length} مشترك مسجل`;
+
+        renderDashboard(jam, totalMonths, pot, collected);
+        renderSchedule(jam, totalMonths, pot);
+        renderMembers(jam, totalMonths);
+
+        if (window.lucide) {
+          lucide.createIcons();
+        }
+        if (shouldSync) {
+          syncActiveJamiyyaToCloud();
+        } else {
+          saveLocalState();
+        }
+      }
+
+      function renderPendingRequests(jam, pendingReqs) {
+        const listEl = document.getElementById('pendingRequestsList');
+        listEl.innerHTML = pendingReqs.map(req => {
+          const targetRecs = jam.shares.filter(s => Number(s.turnIndex) === Number(req.toMonth)).map(s => s.name).join(' + ') || 'فارغ';
+          return `
+            <div class="bg-white rounded-xl p-3 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="space-y-0.5 min-w-0">
+                <div class="text-xs sm:text-sm font-extrabold text-slate-900">
+                  ${escapeHtml(req.requesterName)} يطلب تبديل 
+                  <span class="text-amber-700">الشهر ${Number(req.fromMonth) + 1}</span>
+                  مع
+                  <span class="text-emerald-700">الشهر ${Number(req.toMonth) + 1}</span>
+                  <span class="text-slate-500 font-semibold">(${escapeHtml(targetRecs)})</span>
+                </div>
+                ${req.note ? `<div class="text-xs text-slate-600">السبب: «${escapeHtml(req.note)}»</div>` : ''}
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
+                <button type="button" data-approve-req="${escapeHtml(req.id)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+                  موافقة وتبديل الدور ✓
+                </button>
+                <button type="button" data-reject-req="${escapeHtml(req.id)}" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition">
+                  رفض + رد واتساب
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderDashboard(jam, totalMonths, pot, collected) {
+        const mIdx = jam.activeMonthIndex;
+        const monthLabel = getMonthLabel(jam.startMonth, mIdx);
+        const isFuture = isMonthInFuture(jam.startMonth, mIdx);
+        document.getElementById('currentMonthBadge').textContent = `الشهر ${mIdx + 1} من ${totalMonths}`;
+        document.getElementById('currentMonthTitle').textContent = monthLabel;
+        const timingBadge = document.getElementById('monthTimingBadge');
+        if (isFuture) {
+          timingBadge.textContent = 'شهر قادم (لم يبدأ الاستحقاق بعد)';
+          timingBadge.classList.remove('hidden');
+        } else {
+          timingBadge.classList.add('hidden');
+        }
+        document.getElementById('unpaidFilterLabel').textContent = isFuture ? 'لم يدفعوا بعد' : 'متأخرون';
+        document.getElementById('btnPrevMonth').disabled = mIdx <= 0;
+        document.getElementById('btnNextMonth').disabled = mIdx >= totalMonths - 1;
+
+        const recipients = jam.shares.filter(s => Number(s.turnIndex) === mIdx);
+        const isDelivered = Boolean(jam.payouts[mIdx]);
+        const recNamesEl = document.getElementById('recipientNames');
+        const recNoteEl = document.getElementById('recipientAmountNote');
+
+        if (recipients.length === 0) {
+          recNamesEl.textContent = 'لم يتم تعيين مستلم لهذا الشهر بعد';
+          recNoteEl.textContent = 'يمكنك تعيين مستلم من تبويب «الأسهم والإعدادات»';
+        } else if (recipients.length === 1) {
+          recNamesEl.textContent = recipients[0].name;
+          recNoteEl.textContent = `يستلم كامل القبض: ${formatMoney(pot, jam.currency)}`;
+        } else {
+          recNamesEl.textContent = recipients.map(r => r.name).join(' + ');
+          const sumRatio = recipients.reduce((a, b) => a + Number(b.ratio), 0) || 1;
+          const splitNote = recipients.map(r => `${r.name}: ${formatMoney(pot * (Number(r.ratio) / sumRatio), jam.currency)}`).join(' | ');
+          recNoteEl.textContent = `قبض مشترك (${splitNote})`;
+        }
+
+        const payoutBtn = document.getElementById('btnTogglePayout');
+        const payoutBtnText = document.getElementById('payoutBtnText');
+        const readonlyBadge = document.getElementById('payoutReadonlyBadge');
+
+        if (isDelivered) {
+          payoutBtn.className = 'admin-only inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition shadow-sm w-full sm:w-auto bg-emerald-700 hover:bg-emerald-800 text-white';
+          payoutBtnText.textContent = 'تم تسليم القبض ✓';
+          readonlyBadge.textContent = 'تم تسليم القبض ✓';
+          readonlyBadge.className = state.memberViewMode ? 'text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-600 text-white' : 'hidden';
+        } else {
+          payoutBtn.className = 'admin-only inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition shadow-sm w-full sm:w-auto bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300';
+          payoutBtnText.textContent = 'تأكيد تسليم القبض';
+          readonlyBadge.textContent = 'قيد التجميع';
+          readonlyBadge.className = state.memberViewMode ? 'text-xs font-bold px-3 py-1.5 rounded-full bg-amber-100 text-amber-900' : 'hidden';
+        }
+        if (state.memberViewMode) payoutBtn.classList.add('hidden');
+
+        const pct = pot > 0 ? Math.min(100, Math.round((collected / pot) * 100)) : 0;
+        document.getElementById('progressText').textContent = `${pct}% (${formatMoney(collected, jam.currency)} / ${formatMoney(pot, jam.currency)})`;
+        const bar = document.getElementById('progressBar');
+        bar.style.width = `${pct}%`;
+        bar.className = `h-full rounded-full transition-all duration-300 ${pct >= 100 ? 'bg-emerald-600' : 'bg-blue-500'}`;
+
+        let paidCount = 0;
+        let partialCount = 0;
+        let unpaidCount = 0;
+        jam.shares.forEach(s => {
+          const st = getPaymentInfo(jam, mIdx, s).status;
+          if (st === 'paid') paidCount++;
+          else if (st === 'partial') partialCount++;
+          else unpaidCount++;
+        });
+        document.getElementById('countAll').textContent = jam.shares.length;
+        document.getElementById('countPaid').textContent = paidCount;
+        document.getElementById('countPartial').textContent = partialCount;
+        document.getElementById('countUnpaid').textContent = unpaidCount;
+
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+          const active = btn.dataset.filter === state.paymentFilter;
+          btn.className = active
+            ? 'filter-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white transition'
+            : 'filter-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+        });
+
+        const q = state.searchQuery.trim().toLowerCase();
+        const filtered = jam.shares.filter(s => {
+          const st = getPaymentInfo(jam, mIdx, s).status;
+          if (state.paymentFilter === 'paid' && st !== 'paid') return false;
+          if (state.paymentFilter === 'partial' && st !== 'partial') return false;
+          if (state.paymentFilter === 'unpaid' && st !== 'unpaid') return false;
+          if (q && !s.name.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const listEl = document.getElementById('paymentsList');
+        if (filtered.length === 0) {
+          listEl.innerHTML = `<div class="py-8 text-center text-sm text-slate-400 font-semibold">لا يوجد أسماء مطابقة للفلتر الحالي.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = filtered.map(s => {
+          const info = getPaymentInfo(jam, mIdx, s);
+          const isTurn = Number(s.turnIndex) === mIdx;
+          const pctMember = info.due > 0 ? Math.min(100, Math.round((info.paidAmount / info.due) * 100)) : 0;
+
+          const cad = getCadenceDetails(jam, mIdx, s);
+          const waUrl = buildWhatsAppLink(s.phone, cad.waMsg);
+
+          return `
+            <div data-open-pay="${escapeHtml(s.id)}" class="py-3 px-2 -mx-2 rounded-xl hover:bg-slate-50 cursor-pointer flex items-center justify-between gap-2.5 transition">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-bold text-sm text-slate-900 truncate">${escapeHtml(s.name)}</span>
+                  <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${cad.badgeCls}">${cad.label}</span>
+                  ${Number(s.ratio) < 1 ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">نصف سهم</span>' : ''}
+                  ${isTurn ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">صاحب الدور</span>' : ''}
+                  ${info.logs.length > 0 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 num-font">${info.logs.length} دفعات</span>` : ''}
+                </div>
+                <div class="text-xs ${cad.isUrgent ? 'text-amber-700 font-bold' : 'text-slate-500'} mt-0.5 num-font">
+                  ${cad.statusLine}
+                </div>
+                ${info.status === 'partial' ? `
+                  <div class="w-full max-w-[200px] h-1.5 bg-slate-100 rounded-full overflow-hidden mt-1.5">
+                    <div class="h-full bg-amber-500 rounded-full" style="width: ${pctMember}%"></div>
+                  </div>
+                ` : ''}
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${!state.memberViewMode ? `
+                  <a href="${waUrl}" target="_blank" rel="noopener noreferrer" title="${info.status === 'paid' ? 'إرسال إيصال واتساب' : 'إرسال تذكير واتساب'}" class="p-2 rounded-xl border border-slate-200 hover:bg-emerald-50 hover:border-emerald-300 text-emerald-700 transition">
+                    <i data-lucide="message-circle" class="w-4 h-4"></i>
+                  </a>
+                  <button type="button" data-open-pay="${escapeHtml(s.id)}" class="px-3 py-2 rounded-xl text-xs font-bold transition min-w-[92px] ${
+                    info.status === 'paid'
+                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                      : (info.status === 'partial'
+                          ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-xs'
+                          : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200')
+                  }">
+                    ${info.status === 'paid' ? 'مكتمل ✓' : (info.status === 'partial' ? '+ دفعة (' + formatMoney(info.paidAmount, jam.currency) + ')' : '+ تسجيل دفعة')}
+                  </button>
+                ` : `
+                  <button type="button" data-open-pay="${escapeHtml(s.id)}" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                    info.status === 'paid'
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      : (info.status === 'partial'
+                          ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                          : 'bg-rose-50 text-rose-700 border border-rose-200')
+                  }">
+                    ${info.status === 'paid' ? 'مكتمل ✓' : (info.status === 'partial' ? `دفع ${formatMoney(info.paidAmount, jam.currency)} / ${formatMoney(info.due, jam.currency)}` : 'بانتظار الدفع')}
+                  </button>
+                `}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderSchedule(jam, totalMonths, pot) {
+        const container = document.getElementById('scheduleList');
+        let html = '';
+        for (let i = 0; i < totalMonths; i++) {
+          const recipients = jam.shares.filter(s => Number(s.turnIndex) === i);
+          const recText = recipients.length > 0 ? recipients.map(r => r.name).join(' + ') : '— غير محدد —';
+          const isDelivered = Boolean(jam.payouts[i]);
+          const isCurrent = i === jam.activeMonthIndex;
+          const paidCount = jam.shares.filter(s => getPaymentInfo(jam, i, s).status === 'paid').length;
+
+          html += `
+            <button type="button" data-jump-month="${i}" class="w-full text-right p-3.5 rounded-2xl border transition flex items-center justify-between gap-3 ${
+              isCurrent
+                ? 'bg-emerald-50/70 border-emerald-400 ring-1 ring-emerald-300'
+                : 'bg-slate-50/60 hover:bg-slate-100/80 border-slate-200/80'
+            }">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-sm num-font shrink-0 ${
+                  isDelivered ? 'bg-emerald-600 text-white' : (isCurrent ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700')
+                }">
+                  ${i + 1}
+                </div>
+                <div class="min-w-0">
+                  <div class="font-extrabold text-sm text-slate-900 truncate">${escapeHtml(recText)}</div>
+                  <div class="text-xs text-slate-500 mt-0.5">${getMonthLabel(jam.startMonth, i)} • تحصيل ${paidCount}/${jam.shares.length}</div>
+                </div>
+              </div>
+
+              <div class="text-left shrink-0 space-y-1">
+                <div class="text-xs sm:text-sm font-extrabold text-slate-800 num-font">${formatMoney(pot, jam.currency)}</div>
+                <div class="text-[11px] font-bold px-2 py-0.5 rounded-full inline-block ${
+                  isDelivered
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : (isCurrent ? 'bg-blue-100 text-blue-800' : 'bg-slate-200/70 text-slate-600')
+                }">
+                  ${isDelivered ? 'تم التسليم ✓' : (isCurrent ? 'الشهر الحالي' : 'قادم')}
+                </div>
+              </div>
+            </button>
+          `;
+        }
+        container.innerHTML = html;
+
+        // Swap history card
+        const reqs = jam.swapRequests || [];
+        const histCard = document.getElementById('swapHistoryCard');
+        const histList = document.getElementById('swapHistoryList');
+        if (reqs.length > 0) {
+          histCard.classList.remove('hidden');
+          histList.innerHTML = reqs.slice(0, 8).map(r => {
+            const statusMap = {
+              pending: { text: 'بانتظار المدير', cls: 'bg-amber-100 text-amber-800' },
+              approved: { text: 'تمت الموافقة ✓', cls: 'bg-emerald-100 text-emerald-800' },
+              rejected: { text: 'تم الاعتذار', cls: 'bg-rose-100 text-rose-800' }
+            };
+            const st = statusMap[r.status] || statusMap.pending;
+            return `
+              <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                  <span class="font-bold text-slate-800">${escapeHtml(r.requesterName)}</span>
+                  <span class="text-slate-500"> — طلب تبديل الشهر ${Number(r.fromMonth) + 1} مع الشهر ${Number(r.toMonth) + 1}</span>
+                </div>
+                <span class="px-2 py-0.5 rounded-full font-bold shrink-0 ${st.cls}">${st.text}</span>
+              </div>
+            `;
+          }).join('');
+        } else {
+          histCard.classList.add('hidden');
+        }
+      }
+
+      function renderMembers(jam, totalMonths) {
+        const editNameEl = document.getElementById('editJamName');
+        const editStartEl = document.getElementById('editStartMonth');
+        const editAmtEl = document.getElementById('editShareAmount');
+        const editCurEl = document.getElementById('editCurrency');
+        if (editNameEl && document.activeElement !== editNameEl) editNameEl.value = jam.name || '';
+        if (editStartEl && document.activeElement !== editStartEl) editStartEl.value = jam.startMonth || getCurrentYearMonth();
+        if (editAmtEl && document.activeElement !== editAmtEl) editAmtEl.value = jam.shareAmount || 10;
+        if (editCurEl && document.activeElement !== editCurEl) editCurEl.value = jam.currency || '$';
+
+        const container = document.getElementById('membersList');
+        if (jam.shares.length === 0) {
+          container.innerHTML = `<div class="py-8 text-center text-sm text-slate-400 font-semibold">لا يوجد مشتركين بعد. اضغط «إضافة سهم» للبدء.</div>`;
+          return;
+        }
+        const sorted = [...jam.shares].sort((a, b) => Number(a.turnIndex) - Number(b.turnIndex));
+        container.innerHTML = sorted.map(s => {
+          const paidMonths = Array.from({ length: totalMonths }, (_, m) => m).filter(m => getPaymentInfo(jam, m, s).status === 'paid').length;
+          return `
+            <div class="py-3 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-bold text-sm text-slate-900">${escapeHtml(s.name)}</span>
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${Number(s.ratio) < 1 ? 'نصف سهم (0.5)' : 'سهم كامل'}</span>
+                </div>
+                <div class="text-xs text-slate-500 mt-0.5">
+                  دوره: <strong>الشهر ${Number(s.turnIndex) + 1}</strong> (${getMonthLabel(jam.startMonth, Number(s.turnIndex))}) • دفع ${paidMonths} من ${totalMonths} شهر
+                </div>
+              </div>
+              ${!state.memberViewMode ? `
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" data-edit-share="${escapeHtml(s.id)}" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition" title="تعديل">
+                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                  </button>
+                  <button type="button" data-delete-share="${escapeHtml(s.id)}" class="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 transition" title="حذف">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Open Request Swap Modal
+      function openRequestSwapModal() {
+        const jam = getActiveJamiyya();
+        const totalMonths = getTotalMonths(jam);
+        const shareSel = document.getElementById('reqShareId');
+        shareSel.innerHTML = jam.shares.map(s =>
+          `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)} (دورك الحالي: الشهر ${Number(s.turnIndex) + 1})</option>`
+        ).join('');
+
+        const monthSel = document.getElementById('reqToMonth');
+        monthSel.innerHTML = Array.from({ length: totalMonths }, (_, i) => {
+          const recs = jam.shares.filter(s => Number(s.turnIndex) === i).map(r => r.name).join(' + ') || 'فارغ';
+          return `<option value="${i}">الشهر ${i + 1} (${getMonthLabel(jam.startMonth, i)}) — ${escapeHtml(recs)}</option>`;
+        }).join('');
+        if (totalMonths > 1) monthSel.value = '1';
+        document.getElementById('reqNote').value = '';
+        document.getElementById('modalRequestSwap').classList.remove('hidden');
+      }
+
+      // EVENT LISTENERS
+      document.getElementById('jamiyyaSelector').addEventListener('change', (e) => {
+        state.activeJamiyyaId = e.target.value;
+        renderAll(false);
+      });
+
+      document.getElementById('btnCopyMemberLink').addEventListener('click', () => {
+        const jam = getActiveJamiyya();
+        const baseUrl = window.location.origin && window.location.origin !== 'null'
+          ? `${window.location.origin}${window.location.pathname}`
+          : 'https://YOUR_SITE/jamiyya/';
+        const link = `${baseUrl}?id=${encodeURIComponent(jam.id)}`;
+        const msg = isOnlineMode()
+          ? 'تم نسخ رابط المشتركين — يمكنك إرساله مباشرة على جروب الواتساب'
+          : 'تم نسخ صيغة الرابط (يعمل أونلاين فور ربط Cloudflare Worker)';
+        copyToClipboard(link, msg);
+      });
+
+      function attemptAdminEntry() {
+        if (!isOnlineMode()) {
+          state.memberViewMode = false;
+          renderAll(false);
+          return;
+        }
+        const jam = getActiveJamiyya();
+        if (getSavedPins()[jam.id]) {
+          state.memberViewMode = false;
+          renderAll(false);
+        } else {
+          document.getElementById('inputAdminPin').value = '';
+          document.getElementById('modalAdminAuth').classList.remove('hidden');
+        }
+      }
+
+      document.getElementById('btnToggleViewMode').addEventListener('click', () => {
+        if (state.memberViewMode) {
+          attemptAdminEntry();
+        } else {
+          state.memberViewMode = true;
+          renderAll(false);
+        }
+      });
+
+      document.getElementById('btnExitMemberMode').addEventListener('click', attemptAdminEntry);
+      document.getElementById('btnBannerRequestSwap').addEventListener('click', openRequestSwapModal);
+      document.getElementById('btnMemberRequestSwap').addEventListener('click', openRequestSwapModal);
+
+      document.getElementById('formAdminAuth').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const pin = document.getElementById('inputAdminPin').value.trim();
+        const jam = getActiveJamiyya();
+        try {
+          const res = await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(jam.id)}/admin-auth`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ adminPin: pin })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showToast(data.error || 'رمز المدير غير صحيح');
+            return;
+          }
+          saveAdminPin(jam.id, pin);
+          const idx = state.jamiyyas.findIndex(j => j.id === jam.id);
+          if (idx >= 0) state.jamiyyas[idx] = data.jamiyya;
+          state.memberViewMode = false;
+          closeModal('modalAdminAuth');
+          showToast('تم تفعيل وضع مدير الجمعية ✓');
+          renderAll(false);
+        } catch (err) {
+          showToast('تعذر التحقق من الرمز');
+        }
+      });
+
+      document.getElementById('formRequestSwap').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const jam = getActiveJamiyya();
+        const shareId = document.getElementById('reqShareId').value;
+        const toMonth = parseInt(document.getElementById('reqToMonth').value, 10);
+        const note = document.getElementById('reqNote').value.trim();
+        const share = jam.shares.find(s => s.id === shareId);
+        if (!share) return;
+
+        if (Number(share.turnIndex) === toMonth) {
+          showToast('اختر شهراً مختلفاً عن دورك الحالي');
+          return;
+        }
+
+        if (isOnlineMode()) {
+          try {
+            const res = await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(jam.id)}/swap-request`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ shareId, toMonth, note })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              showToast(data.error || 'تعذر إرسال الطلب');
+              return;
+            }
+            const idx = state.jamiyyas.findIndex(j => j.id === jam.id);
+            if (idx >= 0 && data.jamiyya) state.jamiyyas[idx] = data.jamiyya;
+            closeModal('modalRequestSwap');
+            showToast('تم إرسال طلبك لمدير الجمعية بانتظار موافقته ✓');
+            renderAll(false);
+            return;
+          } catch (err) {
+            showToast('تعذر الاتصال بالسيرفر');
+            return;
+          }
+        }
+
+        // Local / Demo mode
+        jam.swapRequests.unshift({
+          id: 'req_' + Date.now(),
+          shareId: share.id,
+          requesterName: share.name,
+          requesterPhone: share.phone || '',
+          fromMonth: Number(share.turnIndex),
+          toMonth,
+          note,
+          status: 'pending',
+          createdAt: new Date().toISOString()
+        });
+        closeModal('modalRequestSwap');
+        showToast('تم إرسال طلبك لمدير الجمعية بانتظار موافقته ✓');
+        renderAll(false);
+      });
+
+      // Admin Approve / Reject Swap Request
+      document.getElementById('pendingRequestsList').addEventListener('click', (e) => {
+        const approveBtn = e.target.closest('[data-approve-req]');
+        const rejectBtn = e.target.closest('[data-reject-req]');
+        const jam = getActiveJamiyya();
+
+        if (approveBtn) {
+          const req = jam.swapRequests.find(r => r.id === approveBtn.dataset.approveReq);
+          if (!req) return;
+          const a = Number(req.fromMonth);
+          const b = Number(req.toMonth);
+          jam.shares.forEach(s => {
+            if (Number(s.turnIndex) === a) s.turnIndex = b;
+            else if (Number(s.turnIndex) === b) s.turnIndex = a;
+          });
+          req.status = 'approved';
+          pushJamNotification(jam, 'swap_approved', `تمت الموافقة على تبديل دور ${req.requesterName} (الشهر ${a + 1} ↔ الشهر ${b + 1}) ✓`, false);
+          showToast(`تمت الموافقة وتبديل الشهر ${a + 1} مع الشهر ${b + 1} ✓`);
+          renderAll(true);
+        } else if (rejectBtn) {
+          const req = jam.swapRequests.find(r => r.id === rejectBtn.dataset.rejectReq);
+          if (!req) return;
+          req.status = 'rejected';
+          const share = jam.shares.find(s => s.id === req.shareId);
+          const phone = req.requesterPhone || (share ? share.phone : '');
+          const msg = `السلام عليكم ${req.requesterName}، بخصوص طلبك لتبديل دورك من الشهر ${Number(req.fromMonth) + 1} إلى الشهر ${Number(req.toMonth) + 1} في «${jam.name}»، للأسف حالياً ما فينا نبدّل الدور. يعطيك العافية.`;
+          const waUrl = buildWhatsAppLink(phone, msg);
+          window.open(waUrl, '_blank', 'noopener,noreferrer');
+          showToast('تم رفض الطلب وفتح رسالة اعتذار جاهزة على واتساب');
+          renderAll(true);
+        }
+      });
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.tab;
+          renderAll(false);
+        });
+      });
+
+      document.getElementById('btnPrevMonth').addEventListener('click', () => {
+        const jam = getActiveJamiyya();
+        if (jam.activeMonthIndex > 0) {
+          jam.activeMonthIndex--;
+          renderAll(false);
+        }
+      });
+
+      document.getElementById('btnNextMonth').addEventListener('click', () => {
+        const jam = getActiveJamiyya();
+        if (jam.activeMonthIndex < getTotalMonths(jam) - 1) {
+          jam.activeMonthIndex++;
+          renderAll(false);
+        }
+      });
+
+      document.getElementById('btnTogglePayout').addEventListener('click', () => {
+        const jam = getActiveJamiyya();
+        const mIdx = jam.activeMonthIndex;
+        if (jam.payouts[mIdx]) {
+          delete jam.payouts[mIdx];
+          showToast('تم التراجع عن تأكيد تسليم القبض');
+        } else {
+          jam.payouts[mIdx] = true;
+          pushJamNotification(jam, 'payout', `تم تأكيد تسليم قبض الشهر ${mIdx + 1} (${getMonthLabel(jam.startMonth, mIdx)}) ✓`, false);
+          showToast('مبارك! تم تسجيل تسليم القبض لهذا الشهر ✓');
+        }
+        renderAll(true);
+      });
+
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.paymentFilter = btn.dataset.filter;
+          renderAll(false);
+        });
+      });
+
+      document.getElementById('searchPayments').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderAll(false);
+      });
+
+      function openPaymentModal(shareId) {
+        const jam = getActiveJamiyya();
+        const mIdx = jam.activeMonthIndex;
+        const share = jam.shares.find(s => s.id === shareId);
+        if (!share) return;
+        const info = getPaymentInfo(jam, mIdx, share);
+
+        document.getElementById('payModalShareId').value = share.id;
+        document.getElementById('payModalTitle').textContent = `دفعات ${share.name}`;
+        document.getElementById('payModalSubtitle').textContent = `الشهر ${mIdx + 1} — ${getMonthLabel(jam.startMonth, mIdx)}`;
+        const cad = getCadenceDetails(jam, mIdx, share);
+        document.getElementById('payModalDue').textContent = formatMoney(info.due, jam.currency);
+        document.getElementById('payModalPaid').textContent = formatMoney(info.paidAmount, jam.currency);
+        document.getElementById('payModalRem').textContent = formatMoney(info.remaining, jam.currency);
+        document.getElementById('payModalCadenceHint').textContent = cad.statusLine;
+        document.getElementById('payModalPlanSelect').value = cad.plan;
+        const cadBtn = document.getElementById('btnPayCadenceInstallment');
+        if (cad.plan !== 'monthly' && info.remaining > 0 && cad.installmentAmt > 0 && cad.installmentAmt < info.remaining) {
+          cadBtn.textContent = cad.plan === 'daily'
+            ? `تسجيل الدفعة اليومية (${formatMoney(cad.installmentAmt, jam.currency)}) ✓`
+            : `تسجيل الدفعة الأسبوعية (${formatMoney(cad.installmentAmt, jam.currency)}) ✓`;
+          cadBtn.classList.remove('hidden');
+        } else {
+          cadBtn.classList.add('hidden');
+        }
+
+        const amtInput = document.getElementById('payModalAmount');
+        amtInput.value = '';
+        amtInput.placeholder = info.remaining > 0 ? `اكتب المبلغ (المتبقي ${formatMoney(info.remaining, jam.currency)})` : 'القسط مكتمل';
+        document.getElementById('payModalNote').value = '';
+        const fullBtn = document.getElementById('btnPayFullRemaining');
+        fullBtn.textContent = info.remaining > 0 ? `دفع كامل (${formatMoney(info.remaining, jam.currency)}) ✓` : 'مكتمل الدفع ✓';
+        fullBtn.disabled = info.remaining <= 0;
+
+        const logsEl = document.getElementById('payModalLogs');
+        if (info.logs.length === 0 && info.status === 'paid') {
+          logsEl.innerHTML = `<div class="py-3 text-xs text-emerald-700 font-bold text-center">تم دفع القسط بالكامل (${formatMoney(info.due, jam.currency)})</div>`;
+        } else if (info.logs.length === 0) {
+          logsEl.innerHTML = `<div class="py-4 text-xs text-slate-400 font-semibold text-center">لا توجد دفعات مسجلة لهذا الشهر بعد.</div>`;
+        } else {
+          logsEl.innerHTML = info.logs.map(log => `
+            <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+              <div>
+                <span class="font-extrabold text-emerald-700 num-font">+ ${formatMoney(log.amount, jam.currency)}</span>
+                ${log.note ? `<span class="text-slate-600 mr-1.5">• ${escapeHtml(log.note)}</span>` : ''}
+                <div class="text-[11px] text-slate-400 num-font">${escapeHtml(log.date || '')}</div>
+              </div>
+              ${!state.memberViewMode ? `
+                <button type="button" data-del-log="${escapeHtml(log.id)}" class="p-1 rounded-lg hover:bg-rose-50 text-rose-500" title="حذف هذه الدفعة">
+                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+              ` : ''}
+            </div>
+          `).join('');
+        }
+
+        document.getElementById('modalPayment').classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function addPaymentRecord(shareId, amount, note) {
+        if (!guardProWrite()) return;
+        const jam = getActiveJamiyya();
+        const mIdx = jam.activeMonthIndex;
+        const share = jam.shares.find(s => s.id === shareId);
+        if (!share) return;
+        const key = `${mIdx}_${share.id}`;
+        const info = getPaymentInfo(jam, mIdx, share);
+        const existingLogs = info.logs.slice();
+        if (jam.payments[key] === true && existingLogs.length === 0) {
+          existingLogs.push({ id: 'p_init', amount: info.due, date: new Date().toISOString().slice(0, 10), note: 'دفع كامل' });
+        }
+        const addAmt = Math.round(Number(amount) * 100) / 100;
+        if (addAmt <= 0) return;
+        existingLogs.unshift({
+          id: 'p_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+          amount: addAmt,
+          date: new Date().toISOString().slice(0, 10),
+          note: note || ''
+        });
+        const newTotal = Math.round(existingLogs.reduce((acc, l) => acc + Number(l.amount || 0), 0) * 100) / 100;
+        jam.payments[key] = { paidAmount: newTotal, logs: existingLogs };
+        pushJamNotification(jam, 'payment', `تم تسجيل دفعة ${formatMoney(addAmt, jam.currency)} لـ ${share.name} (الشهر ${mIdx + 1})`, false);
+        showToast(`تم تسجيل دفعة ${formatMoney(addAmt, jam.currency)} لـ ${share.name} ✓`);
+        renderAll(true);
+        openPaymentModal(shareId);
+      }
+
+      document.getElementById('paymentsList').addEventListener('click', (e) => {
+        if (e.target.closest('a')) return;
+        const row = e.target.closest('[data-open-pay]');
+        if (!row) return;
+        openPaymentModal(row.dataset.openPay);
+      });
+
+      document.getElementById('btnModePartial').addEventListener('click', () => {
+        const inp = document.getElementById('payModalAmount');
+        inp.focus();
+      });
+
+      document.getElementById('payModalPlanSelect').addEventListener('change', (e) => {
+        if (!guardProWrite()) return;
+        const shareId = document.getElementById('payModalShareId').value;
+        const jam = getActiveJamiyya();
+        const share = jam.shares.find(s => s.id === shareId);
+        if (!share) return;
+        share.payPlan = e.target.value;
+        showToast('تم تحديث نظام الدفع والتنبيهات للمشترك ✓');
+        renderAll(true);
+        openPaymentModal(shareId);
+      });
+
+      document.getElementById('btnPayCadenceInstallment').addEventListener('click', () => {
+        const shareId = document.getElementById('payModalShareId').value;
+        const jam = getActiveJamiyya();
+        const share = jam.shares.find(s => s.id === shareId);
+        if (!share) return;
+        const cad = getCadenceDetails(jam, jam.activeMonthIndex, share);
+        if (cad.installmentAmt > 0) {
+          addPaymentRecord(shareId, cad.installmentAmt, cad.plan === 'daily' ? 'دفعة يومية' : 'دفعة أسبوعية');
+        }
+      });
+
+      document.getElementById('btnPayFullRemaining').addEventListener('click', () => {
+        const shareId = document.getElementById('payModalShareId').value;
+        const jam = getActiveJamiyya();
+        const share = jam.shares.find(s => s.id === shareId);
+        if (!share) return;
+        const info = getPaymentInfo(jam, jam.activeMonthIndex, share);
+        if (info.remaining > 0) {
+          addPaymentRecord(shareId, info.remaining, 'إكمال القسط');
+        }
+      });
+
+      document.getElementById('formAddPayment').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const shareId = document.getElementById('payModalShareId').value;
+        const amt = parseFloat(document.getElementById('payModalAmount').value);
+        const note = document.getElementById('payModalNote').value.trim();
+        if (!amt || amt <= 0) {
+          showToast('أدخل مبلغاً صحيحاً للدفعة');
+          return;
+        }
+        addPaymentRecord(shareId, amt, note);
+      });
+
+      document.getElementById('payModalLogs').addEventListener('click', (e) => {
+        const delBtn = e.target.closest('[data-del-log]');
+        if (!delBtn || state.memberViewMode) return;
+        const logId = delBtn.dataset.delLog;
+        const shareId = document.getElementById('payModalShareId').value;
+        const jam = getActiveJamiyya();
+        const key = `${jam.activeMonthIndex}_${shareId}`;
+        const raw = jam.payments[key];
+        if (raw && typeof raw === 'object' && Array.isArray(raw.logs)) {
+          raw.logs = raw.logs.filter(l => l.id !== logId);
+          raw.paidAmount = Math.round(raw.logs.reduce((acc, l) => acc + Number(l.amount || 0), 0) * 100) / 100;
+          if (raw.logs.length === 0) delete jam.payments[key];
+          showToast('تم حذف الدفعة من السجل');
+          renderAll(true);
+          openPaymentModal(shareId);
+        }
+      });
+
+      document.getElementById('btnClearMonthPayment').addEventListener('click', () => {
+        const shareId = document.getElementById('payModalShareId').value;
+        const jam = getActiveJamiyya();
+        const key = `${jam.activeMonthIndex}_${shareId}`;
+        delete jam.payments[key];
+        showToast('تم تصفير دفعات هذا الشهر للمشترك');
+        renderAll(true);
+        openPaymentModal(shareId);
+      });
+
+      document.getElementById('btnShareSummary').addEventListener('click', () => {
+        const jam = getActiveJamiyya();
+        const mIdx = jam.activeMonthIndex;
+        const totalMonths = getTotalMonths(jam);
+        const totalShares = getTotalShares(jam);
+        const pot = totalShares * jam.shareAmount;
+        const monthLabel = getMonthLabel(jam.startMonth, mIdx);
+        const recipients = jam.shares.filter(s => Number(s.turnIndex) === mIdx).map(r => r.name).join(' + ') || 'غير محدد';
+
+        let collected = 0;
+        const lines = jam.shares.map(s => {
+          const info = getPaymentInfo(jam, mIdx, s);
+          collected += info.paidAmount;
+          if (info.status === 'paid') return `✅ ${s.name} (${formatMoney(info.due, jam.currency)})`;
+          if (info.status === 'partial') return `🟡 ${s.name} (دفع ${formatMoney(info.paidAmount, jam.currency)} / ${formatMoney(info.due, jam.currency)} — متبقي ${formatMoney(info.remaining, jam.currency)})`;
+          return `⏳ ${s.name} (${formatMoney(0, jam.currency)} / ${formatMoney(info.due, jam.currency)})`;
+        });
+        collected = Math.round(collected * 100) / 100;
+
+        const summary = [
+          `📋 *${jam.name}*`,
+          `📅 الشهر ${mIdx + 1} من ${totalMonths} (${monthLabel})`,
+          `🏆 المستلم هذا الشهر: *${recipients}* (${formatMoney(pot, jam.currency)})`,
+          `💰 تم تجميع: ${formatMoney(collected, jam.currency)} من ${formatMoney(pot, jam.currency)}`,
+          '',
+          ...lines
+        ].join('\n');
+
+        copyToClipboard(summary, 'تم نسخ ملخص الشهر بنجاح — يمكنك لصقه في واتساب');
+      });
+
+      document.getElementById('scheduleList').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-jump-month]');
+        if (!btn) return;
+        const jam = getActiveJamiyya();
+        jam.activeMonthIndex = parseInt(btn.dataset.jumpMonth, 10) || 0;
+        state.activeTab = 'dashboard';
+        renderAll(false);
+      });
+
+      document.getElementById('btnRunLottery').addEventListener('click', () => {
+        const jam = getActiveJamiyya();
+        const totalMonths = getTotalMonths(jam);
+        const unlockedMonths = [];
+        for (let i = 0; i < totalMonths; i++) {
+          if (!jam.payouts[i]) unlockedMonths.push(i);
+        }
+        if (unlockedMonths.length < 2) {
+          showToast('يجب وجود شهرين غير مسلّمين على الأقل لإجراء القرعة');
+          return;
+        }
+        openConfirm(
+          'إجراء قرعة عشوائية',
+          `سيتم إعادة توزيع الأدوار عشوائياً للأشهر غير المسلّمة (${unlockedMonths.length} شهر) دون المساس بالأشهر التي تم تسليم قبضها بالفعل.`,
+          'إجراء القرعة',
+          'bg-amber-500 hover:bg-amber-600',
+          () => {
+            const grouped = unlockedMonths.map(m => jam.shares.filter(s => Number(s.turnIndex) === m));
+            for (let i = grouped.length - 1; i > 0; i--) {
+              const j = Math.floor(Math.random() * (i + 1));
+              [grouped[i], grouped[j]] = [grouped[j], grouped[i]];
+            }
+            unlockedMonths.forEach((monthIdx, idx) => {
+              grouped[idx].forEach(s => { s.turnIndex = monthIdx; });
+            });
+            showToast('تم توزيع الأدوار بالقرعة العشوائية بنجاح!');
+            renderAll(true);
+          }
+        );
+      });
+
+      document.getElementById('btnOpenSwapModal').addEventListener('click', () => {
+        const jam = getActiveJamiyya();
+        const totalMonths = getTotalMonths(jam);
+        const options = Array.from({ length: totalMonths }, (_, i) => {
+          const recs = jam.shares.filter(s => Number(s.turnIndex) === i).map(r => r.name).join(' + ') || 'فارغ';
+          return `<option value="${i}">الشهر ${i + 1} (${getMonthLabel(jam.startMonth, i)}) — ${escapeHtml(recs)}</option>`;
+        }).join('');
+        document.getElementById('swapMonthA').innerHTML = options;
+        document.getElementById('swapMonthB').innerHTML = options;
+        if (totalMonths > 1) document.getElementById('swapMonthB').value = '1';
+        document.getElementById('modalSwap').classList.remove('hidden');
+      });
+
+      document.getElementById('formSwap').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const a = parseInt(document.getElementById('swapMonthA').value, 10);
+        const b = parseInt(document.getElementById('swapMonthB').value, 10);
+        if (a === b) {
+          showToast('اختر شهرين مختلفين للتبديل');
+          return;
+        }
+        const jam = getActiveJamiyya();
+        jam.shares.forEach(s => {
+          if (Number(s.turnIndex) === a) s.turnIndex = b;
+          else if (Number(s.turnIndex) === b) s.turnIndex = a;
+        });
+        closeModal('modalSwap');
+        showToast(`تم تبديل الدور بين الشهر ${a + 1} والشهر ${b + 1}`);
+        renderAll(true);
+      });
+
+      function updateNewPotPreview() {
+        const amt = parseFloat(document.getElementById('newShareAmount').value) || 0;
+        const cnt = parseInt(document.getElementById('newTotalShares').value, 10) || 0;
+        const cur = document.getElementById('newCurrency').value;
+        document.getElementById('newPreviewPot').textContent = formatMoney(amt * cnt, cur);
+      }
+
+      document.getElementById('newShareAmount').addEventListener('input', updateNewPotPreview);
+      document.getElementById('newTotalShares').addEventListener('input', updateNewPotPreview);
+      document.getElementById('newCurrency').addEventListener('change', updateNewPotPreview);
+
+      function openNewJamiyyaModal() {
+        if (!guardProWrite()) return;
+        document.getElementById('formNewJamiyya').reset();
+        document.getElementById('newStartMonth').value = getCurrentYearMonth();
+        updateNewPotPreview();
+        document.getElementById('modalNewJamiyya').classList.remove('hidden');
+      }
+      document.getElementById('btnOpenNewJamiyya').addEventListener('click', openNewJamiyyaModal);
+      document.getElementById('btnOpenNewJamiyyaMobile').addEventListener('click', openNewJamiyyaModal);
+
+      document.getElementById('formEditSettings').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const jam = getActiveJamiyya();
+        const newName = document.getElementById('editJamName').value.trim();
+        const newStart = document.getElementById('editStartMonth').value;
+        const newAmt = parseFloat(document.getElementById('editShareAmount').value);
+        const newCur = document.getElementById('editCurrency').value;
+        if (!newName || !newStart || !newAmt || newAmt <= 0) {
+          showToast('يرجى التأكد من صحة البيانات المدخلة');
+          return;
+        }
+        jam.name = newName;
+        jam.startMonth = newStart;
+        jam.shareAmount = newAmt;
+        jam.currency = newCur;
+        showToast('تم حفظ تعديلات الجمعية وتحديث جدول الأشهر ✓');
+        renderAll(true);
+      });
+
+      document.getElementById('formNewJamiyya').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('newName').value.trim();
+        const shareAmount = parseFloat(document.getElementById('newShareAmount').value) || 10;
+        const currency = document.getElementById('newCurrency').value;
+        const totalShares = Math.max(2, parseInt(document.getElementById('newTotalShares').value, 10) || 10);
+        const startMonth = document.getElementById('newStartMonth').value || '2026-12';
+        const adminPin = document.getElementById('newAdminPin').value.trim() || '1234';
+        const rawLines = document.getElementById('newNamesList').value
+          .split('\n').map(l => l.trim()).filter(Boolean);
+        const shuffle = document.getElementById('newShuffleNow').checked;
+
+        const turns = Array.from({ length: totalShares }, (_, i) => i);
+        if (shuffle) {
+          for (let i = turns.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [turns[i], turns[j]] = [turns[j], turns[i]];
+          }
+        }
+
+        const shares = [];
+        for (let i = 0; i < totalShares; i++) {
+          shares.push({
+            id: 'sh_' + Date.now() + '_' + i,
+            name: rawLines[i] || `مشترك ${i + 1}`,
+            phone: '',
+            ratio: 1,
+            turnIndex: turns[i]
+          });
+        }
+
+        let newJam = {
+          id: 'jam_' + Date.now(),
+          name,
+          shareAmount,
+          currency,
+          startMonth,
+          activeMonthIndex: 0,
+          shares,
+          payments: {},
+          payouts: {},
+          swapRequests: []
+        };
+
+        if (isOnlineMode()) {
+          try {
+            const owner = getOwnerAccount();
+            const finalPin = owner ? owner.pin : adminPin;
+            const res = await fetch(`${API_BASE_URL}/api/jamiyya`, {
+              method: 'POST',
+              headers: getAuthHeaders(),
+              body: JSON.stringify({ ...newJam, adminPin: finalPin })
+            });
+            const data = await res.json();
+            if (res.ok && data.jamiyya) {
+              newJam = data.jamiyya;
+              saveAdminPin(newJam.id, adminPin);
+            }
+          } catch (err) {
+            showToast('تم الإنشاء محلياً — تعذر الاتصال بالسحابة');
+          }
+        }
+
+        state.jamiyyas.unshift(newJam);
+        state.activeJamiyyaId = newJam.id;
+        state.activeTab = 'dashboard';
+        closeModal('modalNewJamiyya');
+        showToast(`تم إنشاء «${name}» بنجاح!`);
+        renderAll(false);
+      });
+
+      function populateTurnSelect(jam, selectedIdx) {
+        const totalMonths = getTotalMonths(jam) + 1;
+        const sel = document.getElementById('shareTurnIndex');
+        sel.innerHTML = Array.from({ length: totalMonths }, (_, i) =>
+          `<option value="${i}" ${i === selectedIdx ? 'selected' : ''}>الشهر ${i + 1} (${getMonthLabel(jam.startMonth, i)})</option>`
+        ).join('');
+      }
+
+      document.getElementById('btnOpenAddShare').addEventListener('click', () => {
+        const jam = getActiveJamiyya();
+        document.getElementById('modalShareTitle').textContent = 'إضافة سهم / مشترك جديد';
+        document.getElementById('shareEditId').value = '';
+        document.getElementById('shareName').value = '';
+        document.getElementById('sharePhone').value = '';
+        document.getElementById('shareRatio').value = '1';
+        document.getElementById('sharePayPlan').value = 'monthly';
+        populateTurnSelect(jam, getTotalMonths(jam));
+        document.getElementById('modalShare').classList.remove('hidden');
+      });
+
+      document.getElementById('membersList').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-edit-share]');
+        const delBtn = e.target.closest('[data-delete-share]');
+        const jam = getActiveJamiyya();
+
+        if (editBtn) {
+          const share = jam.shares.find(s => s.id === editBtn.dataset.editShare);
+          if (!share) return;
+          document.getElementById('modalShareTitle').textContent = 'تعديل بيانات المشترك';
+          document.getElementById('shareEditId').value = share.id;
+          document.getElementById('shareName').value = share.name;
+          document.getElementById('sharePhone').value = share.phone || '';
+          document.getElementById('shareRatio').value = String(share.ratio);
+          document.getElementById('sharePayPlan').value = share.payPlan || 'monthly';
+          populateTurnSelect(jam, Number(share.turnIndex));
+          document.getElementById('modalShare').classList.remove('hidden');
+        } else if (delBtn) {
+          const share = jam.shares.find(s => s.id === delBtn.dataset.deleteShare);
+          if (!share) return;
+          openConfirm(
+            'حذف سهم',
+            `هل تريد حذف «${share.name}» من الجمعية؟ سيتم إعادة حساب إجمالي القبض الشهري تلقائياً.`,
+            'حذف',
+            'bg-rose-600 hover:bg-rose-700',
+            () => {
+              jam.shares = jam.shares.filter(s => s.id !== share.id);
+              showToast('تم حذف السهم');
+              renderAll(true);
+            }
+          );
+        }
+      });
+
+      document.getElementById('formShare').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const jam = getActiveJamiyya();
+        const editId = document.getElementById('shareEditId').value;
+        const name = document.getElementById('shareName').value.trim();
+        const phone = document.getElementById('sharePhone').value.trim();
+        const ratio = parseFloat(document.getElementById('shareRatio').value) || 1;
+        const turnIndex = parseInt(document.getElementById('shareTurnIndex').value, 10) || 0;
+        const payPlan = document.getElementById('sharePayPlan').value || 'monthly';
+
+        if (editId) {
+          const s = jam.shares.find(x => x.id === editId);
+          if (s) {
+            s.name = name;
+            s.phone = phone;
+            s.ratio = ratio;
+            s.turnIndex = turnIndex;
+            s.payPlan = payPlan;
+          }
+          showToast('تم تحديث بيانات المشترك');
+        } else {
+          jam.shares.push({
+            id: 'sh_' + Date.now(),
+            name,
+            phone,
+            ratio,
+            turnIndex,
+            payPlan
+          });
+          showToast('تمت إضافة السهم بنجاح');
+        }
+        closeModal('modalShare');
+        renderAll(true);
+      });
+
+      document.getElementById('btnExportJson').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `jamiyya-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('تم تحميل النسخة الاحتياطية');
+      });
+
+      document.getElementById('inputImportJson').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (parsed && Array.isArray(parsed.jamiyyas) && parsed.jamiyyas.length > 0) {
+              state = parsed;
+              showToast('تم استيراد البيانات بنجاح!');
+              renderAll(false);
+            } else {
+              showToast('الملف غير صالح');
+            }
+          } catch (err) {
+            showToast('تعذر قراءة ملف JSON');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('btnDeleteJamiyya').addEventListener('click', () => {
+        const jam = getActiveJamiyya();
+        if (state.jamiyyas.length <= 1) {
+          showToast('لا يمكن حذف آخر جمعية — أنشئ جمعية جديدة أولاً');
+          return;
+        }
+        openConfirm(
+          'حذف الجمعية',
+          `هل أنت متأكد من حذف «${jam.name}» بالكامل؟ لا يمكن التراجع عن هذه الخطوة إلا من نسخة احتياطية.`,
+          'حذف نهائي',
+          'bg-rose-600 hover:bg-rose-700',
+          () => {
+            state.jamiyyas = state.jamiyyas.filter(j => j.id !== jam.id);
+            state.activeJamiyyaId = state.jamiyyas[0].id;
+            showToast('تم حذف الجمعية');
+            renderAll(false);
+          }
+        );
+      });
+
+      document.querySelectorAll('[data-close-modal]').forEach(btn => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+      });
+
+      document.getElementById('btnConfirmCancel').addEventListener('click', () => {
+        closeModal('modalConfirm');
+        confirmCallback = null;
+      });
+
+      document.getElementById('btnConfirmOk').addEventListener('click', () => {
+        const fn = confirmCallback;
+        closeModal('modalConfirm');
+        confirmCallback = null;
+        if (typeof fn === 'function') fn();
+      });
+
+      // Account Modal Logic (Phone + PIN + Trial/Pro + SuperAdmin Codes)
+      function renderGeneratedCodes(codes) {
+        const el = document.getElementById('generatedCodesList');
+        if (!el) return;
+        if (!Array.isArray(codes) || codes.length === 0) {
+          el.innerHTML = '<div class="text-[11px] text-amber-800/70 text-center py-2">لا توجد أكواد مولّدة بعد.</div>';
+          return;
+        }
+        el.innerHTML = codes.map(c => `
+          <div class="bg-white rounded-xl px-2.5 py-2 border border-amber-200/80 flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <div class="font-extrabold text-slate-900 num-font" dir="ltr">${escapeHtml(c.code)}</div>
+              <div class="text-[10px] text-slate-500 truncate">${c.days} يوم${c.note ? ' • ' + escapeHtml(c.note) : ''}${c.used ? ' • استُخدم (' + escapeHtml(c.usedBy || '') + ')' : ''}</div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              ${c.used
+                ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">مستخدم</span>'
+                : `<button type="button" data-copy-code="${escapeHtml(c.code)}" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[11px]">نسخ</button>`
+              }
+            </div>
+          </div>
+        `).join('');
+      }
+
+      async function loadSuperAdminCodes() {
+        const owner = getOwnerAccount();
+        if (!owner || !owner.subscription || !owner.subscription.isSuperAdmin || !isOnlineMode()) return;
+        try {
+          const res = await fetch(`${API_BASE_URL}/api/superadmin/codes`, { headers: getAuthHeaders() });
+          const data = await res.json();
+          if (res.ok) renderGeneratedCodes(data.recentCodes || []);
+        } catch (e) {}
+      }
+
+      function updateAccountModalUI() {
+        const owner = getOwnerAccount();
+        const outView = document.getElementById('accountLoggedOutView');
+        const inView = document.getElementById('accountLoggedInView');
+        if (owner) {
+          outView.classList.add('hidden');
+          inView.classList.remove('hidden');
+          document.getElementById('loggedInName').textContent = owner.name || 'مدير الجمعية';
+          document.getElementById('loggedInPhone').textContent = owner.phone;
+
+          const sub = owner.subscription || { plan: 'trial', isPro: true, isSuperAdmin: false, daysLeft: 30 };
+          const badge = document.getElementById('subPlanBadge');
+          const daysTxt = document.getElementById('subDaysText');
+          const redeemBox = document.getElementById('subRedeemBox');
+          const superPanel = document.getElementById('superAdminPanel');
+          const waBuy = document.getElementById('linkBuyProWhatsApp');
+
+          waBuy.href = buildWhatsAppLink('96179117048', `السلام عليكم، أريد كود تفعيل باقة Pro في تطبيق جمعيتي لمدة شهر ($3) لحسابي رقم: ${owner.phone}`);
+
+          if (sub.plan === 'lifetime_pro') {
+            badge.textContent = 'Pro دائم 👑';
+            badge.className = 'text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-amber-500 text-white shrink-0';
+            redeemBox.classList.add('hidden');
+          } else if (sub.plan === 'pro') {
+            badge.textContent = 'مشترك Pro ✓';
+            badge.className = 'text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-600 text-white shrink-0';
+            daysTxt.textContent = `متبقي ${sub.daysLeft} يوم`;
+            daysTxt.className = 'font-extrabold text-emerald-700';
+            redeemBox.classList.remove('hidden');
+          } else if (sub.plan === 'trial') {
+            badge.textContent = 'تجربة مجانية';
+            badge.className = 'text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-blue-600 text-white shrink-0';
+            daysTxt.textContent = `متبقي ${sub.daysLeft} يوم مجاناً`;
+            daysTxt.className = 'font-extrabold text-blue-700';
+            redeemBox.classList.remove('hidden');
+          } else {
+            badge.textContent = 'الاشتراك منتهي';
+            badge.className = 'text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-rose-600 text-white shrink-0';
+            daysTxt.textContent = 'مغلق للتعديل — فعّل Pro ($3/شهر)';
+            daysTxt.className = 'font-extrabold text-rose-700';
+            redeemBox.classList.remove('hidden');
+          }
+
+          if (sub.isSuperAdmin) {
+            superPanel.classList.remove('hidden');
+            loadSuperAdminCodes();
+          } else {
+            superPanel.classList.add('hidden');
+          }
+        } else {
+          inView.classList.add('hidden');
+          outView.classList.remove('hidden');
+          const isReg = authModalMode === 'register';
+          document.getElementById('authNameWrap').classList.toggle('hidden', !isReg);
+          document.getElementById('btnAuthSubmit').textContent = isReg ? 'إنشاء حساب وحفظ جمعياتي' : 'دخول واسترجاع جمعياتي';
+          document.getElementById('tabAuthLogin').className = !isReg
+            ? 'py-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-xs transition'
+            : 'py-2 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition';
+          document.getElementById('tabAuthRegister').className = isReg
+            ? 'py-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-xs transition'
+            : 'py-2 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition';
+        }
+      }
+
+      async function fetchOwnerJamiyyas(phone, pin) {
+        const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone, pin })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'تعذر تسجيل الدخول');
+        saveOwnerAccount({ phone: data.owner.phone, name: data.owner.name, pin, subscription: data.subscription || null });
+        if (Array.isArray(data.jamiyyas) && data.jamiyyas.length > 0) {
+          data.jamiyyas.forEach(j => {
+            saveAdminPin(j.id, pin);
+            const idx = state.jamiyyas.findIndex(x => x.id === j.id);
+            if (idx >= 0) state.jamiyyas[idx] = j;
+            else state.jamiyyas.unshift(j);
+          });
+          state.activeJamiyyaId = data.jamiyyas[0].id;
+        }
+        return data;
+      }
+
+      function openAccountModal() {
+        updateAccountModalUI();
+        document.getElementById('modalAccount').classList.remove('hidden');
+      }
+      document.getElementById('btnOpenAccount').addEventListener('click', openAccountModal);
+      document.getElementById('btnOpenAccountMobile').addEventListener('click', openAccountModal);
+
+      document.getElementById('tabAuthLogin').addEventListener('click', () => {
+        authModalMode = 'login';
+        updateAccountModalUI();
+      });
+
+      document.getElementById('tabAuthRegister').addEventListener('click', () => {
+        authModalMode = 'register';
+        updateAccountModalUI();
+      });
+
+      document.getElementById('formAccountAuth').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const phone = document.getElementById('authPhone').value.trim();
+        const pin = document.getElementById('authPin').value.trim();
+        const name = document.getElementById('authName').value.trim();
+
+        if (!isOnlineMode()) {
+          saveOwnerAccount({ phone, name: name || 'مدير الجمعية', pin });
+          closeModal('modalAccount');
+          showToast('تم حفظ الحساب محلياً ✓');
+          renderAll(false);
+          return;
+        }
+
+        try {
+          if (authModalMode === 'register') {
+            const res = await fetch(`${API_BASE_URL}/api/auth/register`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ phone, pin, name })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              showToast(data.error || 'تعذر إنشاء الحساب');
+              return;
+            }
+            saveOwnerAccount({ phone: data.owner.phone, name: data.owner.name, pin, subscription: data.subscription || null });
+            closeModal('modalAccount');
+            showToast('تم إنشاء حسابك بنجاح — أي جمعية تنشئها الآن ستحفظ في حسابك ✓');
+            renderAll(false);
+          } else {
+            const data = await fetchOwnerJamiyyas(phone, pin);
+            state.memberViewMode = false;
+            closeModal('modalAccount');
+            const count = (data.jamiyyas || []).length;
+            showToast(count > 0 ? `أهلاً بك! تم استرجاع ${count} جمعية من السحابة ✓` : 'تم تسجيل الدخول بنجاح ✓');
+            renderAll(false);
+          }
+        } catch (err) {
+          showToast(err.message || 'تعذر الاتصال بالسيرفر');
+        }
+      });
+
+      document.getElementById('btnSyncNow').addEventListener('click', async () => {
+        const owner = getOwnerAccount();
+        if (!owner || !isOnlineMode()) return;
+        try {
+          const data = await fetchOwnerJamiyyas(owner.phone, owner.pin);
+          showToast(`تم تحديث ${(data.jamiyyas || []).length} جمعية من السحابة ✓`);
+          closeModal('modalAccount');
+          renderAll(false);
+        } catch (err) {
+          showToast(err.message || 'تعذر التحديث');
+        }
+      });
+
+      document.getElementById('btnLogoutAccount').addEventListener('click', () => {
+        saveOwnerAccount(null);
+        closeModal('modalAccount');
+        showToast('تم تسجيل الخروج من حساب المدير');
+        renderAll(false);
+      });
+
+      document.getElementById('btnBannerRenewPro').addEventListener('click', openAccountModal);
+
+      document.getElementById('formRedeemCode').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const code = document.getElementById('inputRedeemCode').value.trim().toUpperCase();
+        if (!code || !isOnlineMode()) return;
+        try {
+          const res = await fetch(`${API_BASE_URL}/api/auth/redeem-code`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ code })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showToast(data.error || 'كود غير صالح');
+            return;
+          }
+          const owner = getOwnerAccount();
+          if (owner) {
+            owner.subscription = data.subscription;
+            saveOwnerAccount(owner);
+          }
+          document.getElementById('inputRedeemCode').value = '';
+          showToast(data.message || 'تم تفعيل Pro بنجاح ✓');
+          updateAccountModalUI();
+          renderAll(false);
+        } catch (err) {
+          showToast('تعذر الاتصال بالسيرفر');
+        }
+      });
+
+      document.getElementById('formGenerateCode').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!isOnlineMode()) return;
+        const days = parseInt(document.getElementById('genCodeDays').value, 10) || 30;
+        const note = document.getElementById('genCodeNote').value.trim();
+        try {
+          const res = await fetch(`${API_BASE_URL}/api/superadmin/generate-code`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ days, note })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showToast(data.error || 'تعذر توليد الكود');
+            return;
+          }
+          document.getElementById('genCodeNote').value = '';
+          renderGeneratedCodes(data.recentCodes || []);
+          copyToClipboard(data.code, `تم توليد ونسخ الكود: ${data.code}`);
+        } catch (err) {
+          showToast('تعذر الاتصال بالسيرفر');
+        }
+      });
+
+      document.getElementById('generatedCodesList').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-copy-code]');
+        if (!btn) return;
+        copyToClipboard(btn.dataset.copyCode, `تم نسخ الكود: ${btn.dataset.copyCode}`);
+      });
+
+      // Online Mode: Load shared Jam'iyya from ?id=... URL param
+      async function initApp() {
+        const params = new URLSearchParams(window.location.search);
+        const sharedId = params.get('id');
+        if (isOnlineMode() && sharedId) {
+          try {
+            const savedPin = getSavedPins()[sharedId];
+            let res;
+            if (savedPin) {
+              res = await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(sharedId)}/admin-auth`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ adminPin: savedPin })
+              });
+            }
+            if (!res || !res.ok) {
+              res = await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(sharedId)}`);
+              state.memberViewMode = true;
+            } else {
+              state.memberViewMode = false;
+            }
+            const data = await res.json();
+            if (res.ok && data.jamiyya) {
+              const exists = state.jamiyyas.findIndex(j => j.id === data.jamiyya.id);
+              if (exists >= 0) state.jamiyyas[exists] = data.jamiyya;
+              else state.jamiyyas.unshift(data.jamiyya);
+              state.activeJamiyyaId = data.jamiyya.id;
+            }
+          } catch (e) {
+            showToast('تعذر تحميل الجمعية من السحابة');
+          }
+        }
+        renderAll(false);
+      }
+
+      // Notifications Modal & PWA Service Worker
+      function updatePushStatusUI() {
+        const badge = document.getElementById('pushStatusBadge');
+        const btn = document.getElementById('btnEnableDeviceNotif');
+        if (typeof Notification === 'undefined') {
+          badge.textContent = 'غير مدعوم بهذا المتصفح';
+          badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600';
+          btn.textContent = 'أضف الموقع للشاشة الرئيسية أولاً';
+          return;
+        }
+        if (Notification.permission === 'granted') {
+          badge.textContent = 'مفعّل ✓';
+          badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+          btn.textContent = 'إرسال إشعار تجريبي الآن 🔔';
+        } else if (Notification.permission === 'denied') {
+          badge.textContent = 'محظور من الإعدادات';
+          badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800';
+          btn.textContent = 'فعّل الإشعارات من إعدادات المتصفح';
+        } else {
+          badge.textContent = 'غير مفعّل';
+          badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+          btn.textContent = 'تفعيل إشعارات الجهاز 🔔';
+        }
+      }
+
+      function openNotificationsModal() {
+        const jam = getActiveJamiyya();
+        const mIdx = jam.activeMonthIndex;
+        const monthLabel = getMonthLabel(jam.startMonth, mIdx);
+        updatePushStatusUI();
+
+        // Populate unpaid quick WhatsApp reminders (Admin only)
+        const unpaidList = jam.shares.filter(s => getPaymentInfo(jam, mIdx, s).status !== 'paid');
+        document.getElementById('notifUnpaidCount').textContent = unpaidList.length;
+        const unpaidEl = document.getElementById('notifUnpaidList');
+        if (unpaidList.length === 0) {
+          unpaidEl.innerHTML = '<div class="text-xs text-emerald-700 font-bold bg-emerald-50 rounded-xl p-2.5 text-center">كل المشتركين أتمّوا الدفع لهذا الشهر ✓</div>';
+        } else {
+          unpaidEl.innerHTML = unpaidList.map(s => {
+            const cad = getCadenceDetails(jam, mIdx, s);
+            const url = buildWhatsAppLink(s.phone, cad.waMsg);
+            return `
+              <div class="bg-white rounded-xl px-3 py-2 border ${cad.isUrgent ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200/80'} flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="font-bold text-slate-900 truncate">${escapeHtml(s.name)}</span>
+                    <span class="text-[9px] font-bold px-1.5 py-0.5 rounded border ${cad.badgeCls}">${cad.label}</span>
+                  </div>
+                  <div class="text-[11px] ${cad.isUrgent ? 'text-amber-800 font-bold' : 'text-slate-600'} num-font mt-0.5">${cad.statusLine}</div>
+                </div>
+                <a href="${url}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-[11px] shrink-0">
+                  تذكير ${cad.label}
+                </a>
+              </div>
+            `;
+          }).join('');
+        }
+
+        // Populate Activity Feed
+        const feed = jam.notifications || [];
+        const feedEl = document.getElementById('notifFeedList');
+        if (feed.length === 0) {
+          feedEl.innerHTML = '<div class="py-5 text-center text-xs text-slate-400 font-semibold">لا توجد تنبيهات مسجلة بعد.</div>';
+        } else {
+          feedEl.innerHTML = feed.slice(0, 20).map(item => `
+            <div class="py-2.5 text-xs space-y-0.5">
+              <div class="font-bold text-slate-800 leading-snug">${escapeHtml(item.text)}</div>
+              <div class="text-[10px] text-slate-400 num-font">${escapeHtml((item.createdAt || '').slice(0, 16).replace('T', ' '))}</div>
+            </div>
+          `).join('');
+        }
+
+        document.getElementById('modalNotifications').classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      document.getElementById('btnOpenNotif').addEventListener('click', openNotificationsModal);
+      document.getElementById('btnOpenNotifMobile').addEventListener('click', openNotificationsModal);
+
+      document.getElementById('btnMarkAllRead').addEventListener('click', () => {
+        markNotificationsRead(getActiveJamiyya());
+        showToast('تم تحديد كل التنبيهات كمقروءة ✓');
+        renderAll(false);
+      });
+
+      document.getElementById('btnEnableDeviceNotif').addEventListener('click', async () => {
+        if (typeof Notification === 'undefined') {
+          showToast('لتفعيل الإشعارات على الآيفون، اضغط مشاركة ← إضافة إلى الشاشة الرئيسية أولاً');
+          return;
+        }
+        if (Notification.permission === 'granted') {
+          await sendDeviceNotification('جمعيتي — إشعار تجريبي', 'الإشعارات تعمل بنجاح على جهازك ✓');
+          showToast('تم إرسال إشعار تجريبي ✓');
+          return;
+        }
+        try {
+          const perm = await Notification.requestPermission();
+          updatePushStatusUI();
+          if (perm === 'granted') {
+            await sendDeviceNotification('جمعيتي', 'تم تفعيل إشعارات الجهاز بنجاح ✓');
+            showToast('تم تفعيل إشعارات الجهاز بنجاح ✓');
+          } else {
+            showToast('لم يتم منح إذن الإشعارات');
+          }
+        } catch (e) {
+          showToast('تعذر طلب إذن الإشعارات في هذا المتصفح');
+        }
+      });
+
+      // Register Service Worker on HTTPS (GitHub Pages)
+      if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+
+      // Live Background Check every 45s for new swap requests / updates (Online Mode)
+      let pollTimer = null;
+      function startLivePolling() {
+        if (pollTimer) clearInterval(pollTimer);
+        if (!isOnlineMode()) return;
+        pollTimer = setInterval(async () => {
+          if (document.hidden) return;
+          const jam = getActiveJamiyya();
+          if (!jam || !jam.id || jam.id.startsWith('jam_sample')) return;
+          try {
+            const prevPending = (jam.swapRequests || []).filter(r => r.status === 'pending').length;
+            const res = await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(jam.id)}`);
+            if (!res.ok) return;
+            const data = await res.json();
+            if (!data.jamiyya) return;
+            const newPending = (data.jamiyya.swapRequests || []).filter(r => r.status === 'pending').length;
+            if (newPending > prevPending && !state.memberViewMode) {
+              const latest = (data.jamiyya.swapRequests || []).find(r => r.status === 'pending');
+              const msg = latest
+                ? `طلب تبديل دور جديد من ${latest.requesterName} (الشهر ${Number(latest.fromMonth) + 1} ← الشهر ${Number(latest.toMonth) + 1})`
+                : 'وصلك طلب تبديل دور جديد!';
+              sendDeviceNotification('جمعيتي — طلب جديد 🔔', msg);
+              showToast(msg);
+              // Merge swapRequests & notifications without overwriting admin phone numbers
+              jam.swapRequests = data.jamiyya.swapRequests || jam.swapRequests;
+              jam.notifications = data.jamiyya.notifications || jam.notifications;
+              renderAll(false);
+            }
+          } catch (e) {}
+        }, 45000);
+      }
+
+      initApp();
+      startLivePolling();
+    })();
+  </script>
+</body>
+</html>
