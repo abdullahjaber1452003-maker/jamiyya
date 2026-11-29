@@ -1,0 +1,21 @@
+{
+  "name": "جمعيتي — إدارة الجمعيات الشهرية",
+  "short_name": "جمعيتي",
+  "description": "تطبيق إدارة الجمعيات الشهرية والأدوار والدفعات اليومية مع رابط متابعة للمشتركين",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#059669",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23059669'/%3E%3Cpath d='M128 192c0-26.5 21.5-48 48-48h192c17.7 0 32 14.3 32 32v16H176c-8.8 0-16 7.2-16 16s7.2 16 16 16h224c17.7 0 32 14.3 32 32v112c0 26.5-21.5 48-48 48H176c-26.5 0-48-21.5-48-48V192zm240 120a24 24 0 1 0 0-48 24 24 0 0 0 0 48z' fill='%23ffffff'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

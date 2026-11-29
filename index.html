@@ -70,7 +70,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 num-font">v3.2</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 num-font">v3.3</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -781,17 +781,24 @@
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">حصة السهم</label>
+            <label class="block text-xs font-bold text-slate-700 mb-1">عدد الأسهم</label>
             <select id="shareRatio" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
-              <option value="1">سهم كامل (1)</option>
+              <option value="1">سهم واحد (1)</option>
               <option value="0.5">نصف سهم (0.5)</option>
+              <option value="2">سهمان (2) — يقبض مرتين</option>
+              <option value="3">3 أسهم (3) — يقبض 3 مرات</option>
+              <option value="4">4 أسهم (4) — يقبض 4 مرات</option>
             </select>
           </div>
-          <div>
+          <div id="singleTurnWrap">
             <label class="block text-xs font-bold text-slate-700 mb-1">شهر القبض (الدور)</label>
             <select id="shareTurnIndex" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
             </select>
           </div>
+        </div>
+        <div id="multiTurnsWrap" class="hidden space-y-2 bg-emerald-50/70 border border-emerald-200 rounded-xl p-3">
+          <div class="text-xs font-extrabold text-emerald-900">اختر شهر القبض لكل سهم (يمكن اختيار شهرين متتاليين أو متباعدين):</div>
+          <div id="multiTurnsInputs" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">نظام الدفع والتنبيهات لهذا المشترك</label>
@@ -2355,22 +2362,59 @@
       });
 
       function populateTurnSelect(jam, selectedIdx) {
-        const totalMonths = getTotalMonths(jam) + 1;
+        const totalMonths = getTotalMonths(jam) + 4;
         const sel = document.getElementById('shareTurnIndex');
         sel.innerHTML = Array.from({ length: totalMonths }, (_, i) =>
           `<option value="${i}" ${i === selectedIdx ? 'selected' : ''}>الشهر ${i + 1} (${getMonthLabel(jam.startMonth, i)})</option>`
         ).join('');
       }
 
+      function updateMultiTurnsUI() {
+        const editId = document.getElementById('shareEditId').value;
+        const val = parseFloat(document.getElementById('shareRatio').value) || 1;
+        const isMulti = !editId && val >= 2;
+        document.getElementById('singleTurnWrap').classList.toggle('hidden', isMulti);
+        document.getElementById('multiTurnsWrap').classList.toggle('hidden', !isMulti);
+        if (!isMulti) return;
+
+        const jam = getActiveJamiyya();
+        const baseMonth = getTotalMonths(jam);
+        const totalOpts = baseMonth + Math.ceil(val) + 2;
+        const container = document.getElementById('multiTurnsInputs');
+        const count = Math.round(val);
+        let html = '';
+        for (let k = 0; k < count; k++) {
+          const defMonth = baseMonth + k;
+          const opts = Array.from({ length: totalOpts }, (_, i) =>
+            `<option value="${i}" ${i === defMonth ? 'selected' : ''}>الشهر ${i + 1} (${getMonthLabel(jam.startMonth, i)})</option>`
+          ).join('');
+          html += `
+            <div>
+              <label class="block text-[11px] font-bold text-emerald-900 mb-1">دور السهم ${k + 1}</label>
+              <select data-multi-turn="${k}" class="w-full px-2.5 py-2 text-xs bg-white border border-emerald-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                ${opts}
+              </select>
+            </div>
+          `;
+        }
+        container.innerHTML = html;
+      }
+
+      document.getElementById('shareRatio').addEventListener('change', updateMultiTurnsUI);
+
       document.getElementById('btnOpenAddShare').addEventListener('click', () => {
+        if (!guardProWrite()) return;
         const jam = getActiveJamiyya();
         document.getElementById('modalShareTitle').textContent = 'إضافة سهم / مشترك جديد';
         document.getElementById('shareEditId').value = '';
         document.getElementById('shareName').value = '';
         document.getElementById('sharePhone').value = '';
-        document.getElementById('shareRatio').value = '1';
+        const ratioSel = document.getElementById('shareRatio');
+        ratioSel.value = '1';
+        Array.from(ratioSel.options).forEach(o => { o.disabled = false; });
         document.getElementById('sharePayPlan').value = 'monthly';
         populateTurnSelect(jam, getTotalMonths(jam));
+        updateMultiTurnsUI();
         document.getElementById('modalShare').classList.remove('hidden');
       });
 
@@ -2386,9 +2430,12 @@
           document.getElementById('shareEditId').value = share.id;
           document.getElementById('shareName').value = share.name;
           document.getElementById('sharePhone').value = share.phone || '';
-          document.getElementById('shareRatio').value = String(share.ratio);
+          const ratioSel = document.getElementById('shareRatio');
+          ratioSel.value = String(share.ratio);
+          Array.from(ratioSel.options).forEach(o => { o.disabled = parseFloat(o.value) >= 2; });
           document.getElementById('sharePayPlan').value = share.payPlan || 'monthly';
           populateTurnSelect(jam, Number(share.turnIndex));
+          updateMultiTurnsUI();
           document.getElementById('modalShare').classList.remove('hidden');
         } else if (delBtn) {
           const share = jam.shares.find(s => s.id === delBtn.dataset.deleteShare);
@@ -2427,6 +2474,22 @@
             s.payPlan = payPlan;
           }
           showToast('تم تحديث بيانات المشترك');
+        } else if (ratio >= 2) {
+          const count = Math.round(ratio);
+          const turnSelects = document.querySelectorAll('[data-multi-turn]');
+          const nowTs = Date.now();
+          for (let k = 0; k < count; k++) {
+            const chosenTurn = turnSelects[k] ? (parseInt(turnSelects[k].value, 10) || (getTotalMonths(jam) + k)) : (getTotalMonths(jam) + k);
+            jam.shares.push({
+              id: `sh_${nowTs}_${k}`,
+              name: `${name} (سهم ${k + 1})`,
+              phone,
+              ratio: 1,
+              turnIndex: chosenTurn,
+              payPlan
+            });
+          }
+          showToast(`تمت إضافة ${count} أسهم لـ «${name}» بنجاح ✓`);
         } else {
           jam.shares.push({
             id: 'sh_' + Date.now(),
