@@ -2,17 +2,34 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>جمعيتي — إدارة الجمعيات الشهرية</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;600;700&display=swap');
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+      -webkit-text-size-adjust: 100%;
+    }
     body {
       font-family: 'Cairo', 'Inter', system-ui, -apple-system, sans-serif;
       background-color: #f8fafc;
       color: #0f172a;
       -webkit-tap-highlight-color: transparent;
+      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    }
+    @media (min-width: 640px) {
+      body { padding-bottom: 3.5rem; }
+    }
+    /* Prevent iOS Safari from auto-zooming when tapping inputs or selects */
+    @media (max-width: 767px) {
+      input, select, textarea {
+        font-size: 16px !important;
+      }
     }
     .num-font {
       font-family: 'Inter', 'Cairo', sans-serif;
@@ -36,45 +53,61 @@
     }
   </style>
 </head>
-<body class="min-h-screen pb-14">
+<body class="min-h-screen">
 
-  <!-- Top Header -->
+  <!-- Top Header (Adapts automatically: 2-row compact on Phone, 1-row on iPad & iMac) -->
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
-    <div class="max-w-4xl mx-auto px-3 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-          <i data-lucide="wallet" class="w-5 h-5"></i>
-        </div>
-        <div class="min-w-0">
-          <div class="flex items-center gap-1.5">
-            <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
-            <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 num-font">v2.3</span>
+    <div class="w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-8 py-2.5 sm:py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
+      <!-- Row 1 on Phone: Brand + Account + New Button -->
+      <div class="flex items-center justify-between gap-2 min-w-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <i data-lucide="wallet" class="w-5 h-5"></i>
           </div>
-          <p class="text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
+              <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 num-font">v2.4</span>
+            </div>
+            <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
+          </div>
+        </div>
+
+        <!-- Quick Actions visible on Phone top-right, hidden on md+ (shown in right group) -->
+        <div class="flex items-center gap-1.5 md:hidden shrink-0">
+          <button id="btnOpenAccountMobile" type="button" title="حسابي" class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-800">
+            <i data-lucide="user-circle" class="w-4 h-4 text-emerald-600"></i>
+            <span id="accountBtnLabelMobile" class="max-w-[72px] truncate">حسابي</span>
+          </button>
+          <button id="btnOpenNewJamiyyaMobile" type="button" class="admin-only inline-flex items-center gap-1 text-xs font-bold px-2.5 py-2 rounded-xl bg-emerald-600 text-white shadow-xs">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>جديدة</span>
+          </button>
         </div>
       </div>
 
-      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-        <select id="jamiyyaSelector" aria-label="اختيار الجمعية" class="text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-800 rounded-lg px-2.5 py-2 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 max-w-[155px] sm:max-w-[210px] truncate">
+      <!-- Row 2 on Phone / Right side on iPad & iMac: Selector + Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2 w-full md:w-auto">
+        <select id="jamiyyaSelector" aria-label="اختيار الجمعية" class="flex-1 md:flex-none min-w-0 text-sm font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-800 rounded-xl px-2.5 py-2 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 md:w-52 lg:w-60 truncate">
         </select>
 
-        <button id="btnOpenAccount" type="button" title="حساب المدير (استرجاع جمعياتك من أي جهاز)" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold px-2.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 transition">
+        <button id="btnOpenAccount" type="button" title="حساب المدير (استرجاع جمعياتك من أي جهاز)" class="hidden md:inline-flex items-center gap-1.5 text-sm font-bold px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 transition shrink-0">
           <i data-lucide="user-circle" class="w-4 h-4 text-emerald-600"></i>
-          <span id="accountBtnLabel">حسابي</span>
+          <span id="accountBtnLabel" class="max-w-[110px] truncate">حسابي</span>
         </button>
 
-        <button id="btnCopyMemberLink" type="button" title="نسخ رابط المشتركين (للقراءة فقط)" class="admin-only inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold px-2.5 py-2 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 transition">
+        <button id="btnCopyMemberLink" type="button" title="نسخ رابط المشتركين (للقراءة فقط)" class="admin-only inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-semibold px-2.5 sm:px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 transition shrink-0">
           <i data-lucide="link" class="w-4 h-4"></i>
-          <span class="hidden sm:inline">رابط المشتركين</span>
+          <span class="hidden lg:inline">رابط المشتركين</span>
         </button>
 
-        <button id="btnToggleViewMode" type="button" title="تبديل بين وضع المدير ووضع عرض المشتركين" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold px-2.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition">
+        <button id="btnToggleViewMode" type="button" title="تبديل بين وضع المدير ووضع عرض المشتركين" class="inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-semibold px-2.5 sm:px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition shrink-0">
           <i data-lucide="eye" class="w-4 h-4"></i>
-          <span id="viewModeLabel" class="hidden sm:inline">وضع المشترك</span>
+          <span id="viewModeLabel" class="hidden lg:inline">وضع المشترك</span>
         </button>
 
-        <button id="btnOpenNewJamiyya" type="button" class="admin-only inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+        <button id="btnOpenNewJamiyya" type="button" class="admin-only hidden md:inline-flex items-center gap-1.5 text-sm font-bold px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition shrink-0">
           <i data-lucide="plus" class="w-4 h-4"></i>
           <span>جمعية جديدة</span>
         </button>
@@ -89,8 +122,8 @@
     </div>
   </header>
 
-  <!-- Main Container -->
-  <main class="max-w-4xl mx-auto px-3 sm:px-5 pt-4 space-y-4">
+  <!-- Main Container (Phone: full width | iPad: spacious | iMac: wide 2-column dashboard) -->
+  <main class="w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-8 pt-3 sm:pt-5 space-y-4">
 
     <!-- Admin Pending Swap Requests Alert -->
     <section id="adminRequestsPanel" class="hidden bg-amber-50/90 border border-amber-300 rounded-2xl p-4 shadow-xs space-y-3 animate-fade">
@@ -134,8 +167,8 @@
       </div>
     </section>
 
-    <!-- Navigation Tabs -->
-    <nav class="bg-white p-1.5 rounded-2xl border border-slate-200/80 grid grid-cols-3 gap-1.5 shadow-xs" aria-label="أقسام التطبيق">
+    <!-- Navigation Tabs (iPad & iMac) -->
+    <nav class="hidden sm:grid bg-white p-1.5 rounded-2xl border border-slate-200/80 grid-cols-3 gap-1.5 shadow-xs" aria-label="أقسام التطبيق">
       <button type="button" data-tab="dashboard" class="tab-btn tab-active py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition">
         <i data-lucide="calendar-check" class="w-4 h-4"></i>
         <span>الشهر الحالي</span>
@@ -152,9 +185,9 @@
     </nav>
 
     <!-- TAB 1: DASHBOARD -->
-    <section id="tab-dashboard" class="space-y-4 animate-fade">
+    <section id="tab-dashboard" class="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-start animate-fade">
       <!-- Month Switcher & Recipient Card -->
-      <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs space-y-4">
+      <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-xs space-y-4 lg:sticky lg:top-20">
         <div class="flex items-center justify-between gap-2">
           <button id="btnPrevMonth" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold transition disabled:opacity-40">
             <i data-lucide="chevron-right" class="w-4 h-4"></i>
@@ -208,7 +241,7 @@
       </div>
 
       <!-- Payments List Card -->
-      <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs space-y-3">
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-xs space-y-3">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div class="flex items-center gap-1.5 flex-wrap">
             <button type="button" data-filter="all" class="filter-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white transition">الكل (<span id="countAll" class="num-font">0</span>)</button>
@@ -349,6 +382,25 @@
       </div>
     </section>
   </main>
+
+  <!-- Mobile Bottom Navigation Bar (Phone only < 640px) -->
+  <nav class="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-2 pt-1.5" style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom));" aria-label="التنقل السفلي">
+    <div class="grid grid-cols-3 gap-1">
+      <button type="button" data-tab="dashboard" class="tab-btn tab-active py-2 px-1 rounded-xl text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 transition">
+        <i data-lucide="calendar-check" class="w-4 h-4"></i>
+        <span>الشهر الحالي</span>
+      </button>
+      <button type="button" data-tab="schedule" class="tab-btn py-2 px-1 rounded-xl text-[11px] font-bold text-slate-600 flex flex-col items-center justify-center gap-0.5 transition relative">
+        <i data-lucide="list-ordered" class="w-4 h-4"></i>
+        <span>الجدول والقرعة</span>
+        <span id="scheduleTabBadgeMobile" class="hidden absolute top-1 left-4 text-[9px] font-extrabold bg-rose-500 text-white px-1.5 py-0.2 rounded-full num-font">0</span>
+      </button>
+      <button type="button" data-tab="members" class="tab-btn py-2 px-1 rounded-xl text-[11px] font-bold text-slate-600 flex flex-col items-center justify-center gap-0.5 transition">
+        <i data-lucide="users" class="w-4 h-4"></i>
+        <span>الأسهم والإعدادات</span>
+      </button>
+    </div>
+  </nav>
 
   <!-- MODAL: Partial / Daily Payment -->
   <div id="modalPayment" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3">
@@ -994,10 +1046,11 @@
         // Sync badge
         const badge = document.getElementById('syncModeBadge');
         const ownerAcc = getOwnerAccount();
+        const accText = ownerAcc ? (ownerAcc.name || ownerAcc.phone) : 'حسابي';
         const accLabel = document.getElementById('accountBtnLabel');
-        if (accLabel) {
-          accLabel.textContent = ownerAcc ? (ownerAcc.name || ownerAcc.phone) : 'حسابي';
-        }
+        const accLabelMob = document.getElementById('accountBtnLabelMobile');
+        if (accLabel) accLabel.textContent = accText;
+        if (accLabelMob) accLabelMob.textContent = accText;
         if (isOnlineMode()) {
           badge.textContent = 'متصل أونلاين';
           badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
@@ -1024,15 +1077,21 @@
         const pendingReqs = (jam.swapRequests || []).filter(r => r.status === 'pending');
         const reqPanel = document.getElementById('adminRequestsPanel');
         const tabBadge = document.getElementById('scheduleTabBadge');
+        const tabBadgeMob = document.getElementById('scheduleTabBadgeMobile');
         if (!isMemberMode && pendingReqs.length > 0) {
           reqPanel.classList.remove('hidden');
           document.getElementById('pendingReqCount').textContent = pendingReqs.length;
           tabBadge.textContent = pendingReqs.length;
           tabBadge.classList.remove('hidden');
+          if (tabBadgeMob) {
+            tabBadgeMob.textContent = pendingReqs.length;
+            tabBadgeMob.classList.remove('hidden');
+          }
           renderPendingRequests(jam, pendingReqs);
         } else {
           reqPanel.classList.add('hidden');
           tabBadge.classList.add('hidden');
+          if (tabBadgeMob) tabBadgeMob.classList.add('hidden');
         }
 
         // Tabs visibility
@@ -1866,12 +1925,14 @@
       document.getElementById('newTotalShares').addEventListener('input', updateNewPotPreview);
       document.getElementById('newCurrency').addEventListener('change', updateNewPotPreview);
 
-      document.getElementById('btnOpenNewJamiyya').addEventListener('click', () => {
+      function openNewJamiyyaModal() {
         document.getElementById('formNewJamiyya').reset();
         document.getElementById('newStartMonth').value = getCurrentYearMonth();
         updateNewPotPreview();
         document.getElementById('modalNewJamiyya').classList.remove('hidden');
-      });
+      }
+      document.getElementById('btnOpenNewJamiyya').addEventListener('click', openNewJamiyyaModal);
+      document.getElementById('btnOpenNewJamiyyaMobile').addEventListener('click', openNewJamiyyaModal);
 
       document.getElementById('formEditSettings').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -2163,10 +2224,12 @@
         return data;
       }
 
-      document.getElementById('btnOpenAccount').addEventListener('click', () => {
+      function openAccountModal() {
         updateAccountModalUI();
         document.getElementById('modalAccount').classList.remove('hidden');
-      });
+      }
+      document.getElementById('btnOpenAccount').addEventListener('click', openAccountModal);
+      document.getElementById('btnOpenAccountMobile').addEventListener('click', openAccountModal);
 
       document.getElementById('tabAuthLogin').addEventListener('click', () => {
         authModalMode = 'login';
