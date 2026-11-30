@@ -203,7 +203,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v4.2</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v4.3</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -222,10 +222,7 @@
             <i data-lucide="user-circle" class="w-4 h-4 text-emerald-600"></i>
             <span id="accountBtnLabelMobile" class="max-w-[72px] truncate">حسابي</span>
           </button>
-          <button id="btnOpenNewJamiyyaMobile" type="button" class="admin-only inline-flex items-center gap-1 text-xs font-bold px-2.5 py-2 rounded-xl bg-emerald-600 text-white shadow-xs">
-            <i data-lucide="plus" class="w-4 h-4"></i>
-            <span>جديدة</span>
-          </button>
+          
         </div>
       </div>
 
@@ -258,7 +255,7 @@
           <span id="viewModeLabel" class="hidden lg:inline">وضع المشترك</span>
         </button>
 
-        <button id="btnOpenNewJamiyya" type="button" class="admin-only hidden md:inline-flex items-center gap-1.5 text-sm font-bold px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition shrink-0">
+        <button id="btnOpenNewJamiyya" type="button" class="admin-only inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition shrink-0">
           <i data-lucide="plus" class="w-4 h-4"></i>
           <span>جمعية جديدة</span>
         </button>
@@ -300,7 +297,8 @@
       </div>
     </section>
 
-    <!-- KPI Summary Strip -->
+    <section id="publicCarouselSection" class="space-y-2"><div class="flex items-center justify-between px-0.5"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><h2 class="text-xs sm:text-sm font-extrabold text-slate-800">جمعيات مقترحة للانضمام</h2></div><span id="publicCarouselCount" class="text-[11px] font-bold text-slate-400">-</span></div><div id="publicCarouselList" class="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory"></div></section>
+<!-- KPI Summary Strip -->
     <section id="kpiStrip" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
       <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs">
         <div class="text-xs text-slate-500 font-semibold mb-1">قيمة القبض الشهري</div>
@@ -519,7 +517,7 @@
               </select>
             </div>
           </div>
-          <div class="sm:col-span-2 flex justify-end">
+          <div class="sm:col-span-2 border-t border-slate-200/70 pt-3 mt-1 space-y-2.5"><label class="flex items-center gap-2 text-xs font-extrabold text-slate-800 cursor-pointer"><input id="editIsPublic" type="checkbox" class="rounded text-emerald-600 w-4 h-4"/><span>نشر كجمعية مقترحة للانضمام</span></label><div id="editPublicFields" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2"><input id="editOpenSeats" type="number" min="1" placeholder="المقاعد الشاغرة" class="px-3 py-2 text-xs border border-slate-200 rounded-xl num-font"/><input id="editOrganizerName" type="text" placeholder="اسم المسؤول" class="px-3 py-2 text-xs border border-slate-200 rounded-xl"/><input id="editOrganizerPhone" type="tel" dir="ltr" placeholder="واتساب (961...)" class="px-3 py-2 text-xs border border-slate-200 rounded-xl num-font text-left"/></div></div><div class="sm:col-span-2 flex justify-end">
             <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-xs transition">
               <i data-lucide="save" class="w-4 h-4"></i>
               <span>حفظ التعديلات</span>
@@ -1938,7 +1936,7 @@
         if (editStartDateEl && document.activeElement !== editStartDateEl) editStartDateEl.value = cfg.startDateStr;
         if (editAmtEl && document.activeElement !== editAmtEl) editAmtEl.value = jam.shareAmount || 10;
         if (editCurEl && document.activeElement !== editCurEl) editCurEl.value = jam.currency || '$';
-        toggleStartInputVisibility('edit', editModeEl ? editModeEl.value : cfg.mode);
+        toggleStartInputVisibility('edit',editModeEl?editModeEl.value:cfg.mode);const pk=document.getElementById('editIsPublic');if(pk){pk.checked=Boolean(jam.isPublic);document.getElementById('editPublicFields').classList.toggle('hidden',!pk.checked);document.getElementById('editOpenSeats').value=jam.openSeats||'';document.getElementById('editOrganizerName').value=jam.organizerName||'';document.getElementById('editOrganizerPhone').value=jam.organizerPhone||'';}
 
         const container = document.getElementById('membersList');
         if (jam.shares.length === 0) {
@@ -2540,7 +2538,7 @@
         jam.name = newName;
         jam.startMonth = newStart;
         jam.shareAmount = newAmt;
-        jam.currency = newCur;
+        jam.currency=newCur;jam.isPublic=document.getElementById('editIsPublic').checked;jam.openSeats=parseInt(document.getElementById('editOpenSeats').value,10)||0;jam.organizerName=document.getElementById('editOrganizerName').value.trim();jam.organizerPhone=document.getElementById('editOrganizerPhone').value.trim();setTimeout(loadPublicJamiyyas,1000);
         showToast('تم حفظ تعديلات الجمعية وتحديث جدول الدورات ✓');
         renderAll(true);
       });
@@ -3311,7 +3309,7 @@
       if (tBtn) tBtn.addEventListener('click', toggleTheme);
       if (tBtnMob) tBtnMob.addEventListener('click', toggleTheme);
 
-      initApp();
+      let publicJamiyyasCache=[];function renderPublicCarousel(){const l=document.getElementById('publicCarouselList'),c=document.getElementById('publicCarouselCount');if(!l)return;const a=publicJamiyyasCache;if(!a||!a.length){if(c)c.textContent='لا توجد عروض';l.innerHTML='<div class="w-full bg-white rounded-2xl border border-slate-200/80 p-3.5 text-xs text-slate-500">هل لديك مقاعد شاغرة؟ فعّل النشر من <strong>الأسهم والإعدادات</strong> لتظهر هنا.</div>';return;}if(c)c.textContent=a.length+' متاحة';l.innerHTML=a.map(p=>{const w=buildWhatsAppLink(p.organizerPhone,'السلام عليكم '+(p.organizerName||'')+'، شفت جمعية «'+p.name+'» في جمعيتي وحابب أنضم.');return '<div class="snap-start shrink-0 w-[250px] bg-white rounded-2xl border border-slate-200/80 p-3.5 space-y-2 flex flex-col justify-between"><div class="space-y-1"><div class="flex justify-between"><span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">مقاعد: '+p.openSeats+'</span><span class="text-[10px] text-slate-400 num-font">'+formatMoney(p.shareAmount,p.currency)+'/سهم</span></div><div class="font-extrabold text-sm text-slate-900 truncate">'+escapeHtml(p.name)+'</div><div class="text-xl font-extrabold text-amber-500 num-font">'+formatMoney(p.pot,p.currency)+' <span class="text-[11px] text-slate-400">قبض</span></div><div class="text-[11px] text-slate-500 truncate">'+escapeHtml(p.organizerName||'مدير الجمعية')+'</div></div><a href="'+w+'" target="_blank" class="w-full py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold text-center">انضم عبر واتساب</a></div>';}).join('');}async function loadPublicJamiyyas(){if(isOnlineMode()){try{const r=await fetch(API_BASE_URL+'/api/public-jamiyyas');const d=await r.json();if(r.ok&&Array.isArray(d.jamiyyas))publicJamiyyasCache=d.jamiyyas;}catch(e){}}renderPublicCarousel();}document.getElementById('editIsPublic').addEventListener('change',e=>{document.getElementById('editPublicFields').classList.toggle('hidden',!e.target.checked);});loadPublicJamiyyas();initApp();
       startLivePolling();
     })();
   </script>
