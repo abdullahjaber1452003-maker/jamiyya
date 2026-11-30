@@ -203,7 +203,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v4.1</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v4.2</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -1031,21 +1031,7 @@
       const ACCOUNT_STORAGE_KEY = 'jamiyya_owner_account_v2';
       let authModalMode = 'login';
 
-      function getOwnerAccount() {
-        try {
-          const raw = localStorage.getItem(ACCOUNT_STORAGE_KEY);
-          return raw ? JSON.parse(raw) : null;
-        } catch (e) {
-          return null;
-        }
-      }
-
-      function saveOwnerAccount(acc) {
-        try {
-          if (acc) localStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(acc));
-          else localStorage.removeItem(ACCOUNT_STORAGE_KEY);
-        } catch (e) {}
-      }
+      function readSessionCookie(){try{const m=document.cookie.match(/(?:^|; )jamiyya_session_v4=([^;]*)/);return m?JSON.parse(decodeURIComponent(m[1])):null;}catch(e){return null;}} function writeSessionCookie(acc){try{if(acc){const v=encodeURIComponent(JSON.stringify(acc));document.cookie='jamiyya_session_v4='+v+'; path=/; max-age=31536000; SameSite=Lax';}else{document.cookie='jamiyya_session_v4=; path=/; max-age=0; SameSite=Lax';}}catch(e){}} function getOwnerAccount(){try{const raw=localStorage.getItem(ACCOUNT_STORAGE_KEY);if(raw)return JSON.parse(raw);}catch(e){} const c=readSessionCookie();if(c){try{localStorage.setItem(ACCOUNT_STORAGE_KEY,JSON.stringify(c));}catch(e){} return c;} return null;} function saveOwnerAccount(acc){try{if(acc)localStorage.setItem(ACCOUNT_STORAGE_KEY,JSON.stringify(acc));else localStorage.removeItem(ACCOUNT_STORAGE_KEY);}catch(e){} writeSessionCookie(acc);}
 
       function isPlanExpired() {
         const owner = getOwnerAccount();
@@ -1260,11 +1246,7 @@
         const pin = getSavedPins()[jam.id];
         if (!pin && !owner) return;
         try {
-          const res = await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(jam.id)}`, {
-            method: 'PUT',
-            headers: getAuthHeaders(jam.id),
-            body: JSON.stringify(jam)
-          });
+          const sb=document.getElementById('syncModeBadge'); if(sb)sb.textContent='\u062c\u0627\u0631\u064a \u0627\u0644\u062d\u0641\u0638...'; const res = await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(jam.id)}`, { method: 'PUT', headers: getAuthHeaders(jam.id), body: JSON.stringify(jam) }); if(res.status===404 && owner && !jam.id.startsWith('jam_sample')){ const cr=await fetch(`${API_BASE_URL}/api/jamiyya`,{method:'POST',headers:getAuthHeaders(),body:JSON.stringify({...jam,adminPin:owner.pin})}); const cd=await cr.json(); if(cr.ok && cd.jamiyya){ jam.id=cd.jamiyya.id; state.activeJamiyyaId=jam.id; saveAdminPin(jam.id,owner.pin); saveLocalState(); } } if(res.ok && sb){ sb.textContent='\u062a\u0645 \u0627\u0644\u062d\u0641\u0638 \u2713'; setTimeout(()=>{ if(sb && isOnlineMode()) sb.textContent='\u0645\u062a\u0635\u0644 \u0623\u0648\u0646\u0644\u0627\u064a\u0646'; }, 1800); }
           if (res.status === 402) {
             const owner = getOwnerAccount();
             if (owner) {
@@ -3160,10 +3142,7 @@
             showToast('تعذر تحميل الجمعية من السحابة');
           }
         }
-        renderAll(false);
-      }
-
-      // Notifications Modal & PWA Service Worker
+        if (!sharedId && isOnlineMode()) { const so = getOwnerAccount(); if (so && so.phone && so.pin) { const prevId = state.activeJamiyyaId; renderAll(false); try { await fetchOwnerJamiyyas(so.phone, so.pin); if (state.jamiyyas.some(x => x.id === prevId)) state.activeJamiyyaId = prevId; } catch (e) {} } } renderAll(false); } // Notifications Modal & PWA Service Worker
       function updatePushStatusUI() {
         const badge = document.getElementById('pushStatusBadge');
         const btn = document.getElementById('btnEnableDeviceNotif');
