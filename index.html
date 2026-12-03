@@ -203,7 +203,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v4.5</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v4.6</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -1784,71 +1784,7 @@
           return;
         }
 
-        listEl.innerHTML = filtered.map(s => {
-          const info = getPaymentInfo(jam, mIdx, s);
-          const isTurn = Number(s.turnIndex) === mIdx;
-          const pctMember = info.due > 0 ? Math.min(100, Math.round((info.paidAmount / info.due) * 100)) : 0;
-
-          const cad = getCadenceDetails(jam, mIdx, s);
-          const waUrl = buildWhatsAppLink(s.phone, cad.waMsg);
-
-          const initials = (s.name || 'م').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('');
-          const avatarBg = info.status === 'paid'
-            ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40'
-            : (info.status === 'partial'
-                ? 'bg-amber-500/20 text-amber-400 border-amber-500/40'
-                : 'bg-slate-500/20 text-slate-300 border-slate-500/30');
-
-          return `
-            <div data-open-pay="${escapeHtml(s.id)}" class="py-3 px-2.5 -mx-1 rounded-2xl hover:bg-slate-50 cursor-pointer flex items-center justify-between gap-2.5 transition">
-              <div class="w-9 h-9 rounded-full border flex items-center justify-center font-extrabold text-xs shrink-0 ${avatarBg}">${escapeHtml(initials)}</div>
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="font-bold text-sm text-slate-900 truncate">${escapeHtml(s.name)}</span>
-                  <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${cad.badgeCls}">${cad.label}</span>
-                  ${Number(s.ratio) < 1 ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">نصف سهم</span>' : ''}
-                  ${isTurn ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">صاحب الدور</span>' : ''}
-                  ${info.logs.length > 0 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 num-font">${info.logs.length} دفعات</span>` : ''}
-                </div>
-                <div class="text-xs ${cad.isUrgent ? 'text-amber-700 font-bold' : 'text-slate-500'} mt-0.5 num-font">
-                  ${cad.statusLine}
-                </div>
-                ${info.status === 'partial' ? `
-                  <div class="w-full max-w-[200px] h-1.5 bg-slate-100 rounded-full overflow-hidden mt-1.5">
-                    <div class="h-full bg-amber-500 rounded-full" style="width: ${pctMember}%"></div>
-                  </div>
-                ` : ''}
-              </div>
-
-              <div class="flex items-center gap-1.5 shrink-0">
-                ${!state.memberViewMode ? `
-                  <a href="${waUrl}" target="_blank" rel="noopener noreferrer" title="${info.status === 'paid' ? 'إرسال إيصال واتساب' : 'إرسال تذكير واتساب'}" class="p-2 rounded-xl border border-slate-200 hover:bg-emerald-50 hover:border-emerald-300 text-emerald-700 transition">
-                    <i data-lucide="message-circle" class="w-4 h-4"></i>
-                  </a>
-                  <button type="button" data-open-pay="${escapeHtml(s.id)}" class="px-3 py-2 rounded-xl text-xs font-bold transition min-w-[92px] ${
-                    info.status === 'paid'
-                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
-                      : (info.status === 'partial'
-                          ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-xs'
-                          : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200')
-                  }">
-                    ${info.status === 'paid' ? 'مكتمل ✓' : (info.status === 'partial' ? '+ دفعة (' + formatMoney(info.paidAmount, jam.currency) + ')' : '+ تسجيل دفعة')}
-                  </button>
-                ` : `
-                  <button type="button" data-open-pay="${escapeHtml(s.id)}" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                    info.status === 'paid'
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      : (info.status === 'partial'
-                          ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                          : 'bg-rose-50 text-rose-700 border border-rose-200')
-                  }">
-                    ${info.status === 'paid' ? 'مكتمل ✓' : (info.status === 'partial' ? `دفع ${formatMoney(info.paidAmount, jam.currency)} / ${formatMoney(info.due, jam.currency)}` : 'بانتظار الدفع')}
-                  </button>
-                `}
-              </div>
-            </div>
-          `;
-        }).join('');
+        listEl.innerHTML='<div class="overflow-hidden rounded-xl border border-slate-200/80"><table class="w-full text-right border-collapse"><thead class="bg-slate-50 text-[11px] font-extrabold text-slate-500 border-b border-slate-200/80"><tr><th class="py-2.5 pr-3 pl-2">\u0627\u0644\u0627\u0633\u0645</th><th class="py-2.5 px-2 text-center">\u0627\u0644\u0645\u062f\u0641\u0648\u0639</th><th class="py-2.5 pl-3 pr-2 text-left">\u0627\u0644\u0645\u062a\u0628\u0642\u064a</th></tr></thead><tbody class="divide-y divide-slate-100">'+filtered.map(s=>{const info=getPaymentInfo(jam,mIdx,s);const isTurn=Number(s.turnIndex)===mIdx;const dot=info.status==='paid'?'bg-emerald-400':(info.status==='partial'?'bg-amber-400':'bg-slate-500');const remHtml=info.status==='paid'?'<span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">\u0645\u0643\u062a\u0645\u0644 \u2713</span>':'<span class="font-extrabold text-amber-500 num-font">'+formatMoney(info.remaining,jam.currency)+'</span>';const paidCls=info.paidAmount>0?'text-emerald-500 font-bold':'text-slate-400';return '<tr data-open-pay="'+escapeHtml(s.id)+'" class="hover:bg-slate-50 cursor-pointer transition"><td class="py-2.5 pr-3 pl-2"><div class="flex items-center gap-2 min-w-0"><span class="w-2 h-2 rounded-full shrink-0 '+dot+'"></span><span class="font-bold text-xs sm:text-sm text-slate-900 truncate">'+escapeHtml(s.name)+'</span>'+(isTurn?'<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 shrink-0">\u062f\u0648\u0631\u0647</span>':'')+'</div></td><td class="py-2.5 px-2 text-center text-xs sm:text-sm num-font '+paidCls+'">'+formatMoney(info.paidAmount,jam.currency)+'</td><td class="py-2.5 pl-3 pr-2 text-left text-xs sm:text-sm whitespace-nowrap">'+remHtml+'</td></tr>';}).join('')+'</tbody></table></div><div class="text-[11px] text-slate-400 text-center pt-2">\u0627\u0636\u063a\u0637 \u0639\u0644\u0649 \u0623\u064a \u0627\u0633\u0645 \u0644\u062a\u0633\u062c\u064a\u0644 \u062f\u0641\u0639\u0629 (\u062c\u0632\u0626\u064a \u0623\u0648 \u0643\u0627\u0645\u0644)</div>';
       }
 
       function renderSchedule(jam, totalMonths, pot) {
