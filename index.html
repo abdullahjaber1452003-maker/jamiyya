@@ -203,7 +203,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v4.8</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v4.9</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -1270,8 +1270,10 @@
         return Math.max(1, byShares, maxTurn + 1);
       }
 
+      function getCycleFactor(jam, mIdx) { const ts = getTotalShares(jam); const tm = getTotalMonths(jam); const fr = Math.round((ts - Math.floor(ts)) * 100) / 100; return (fr > 0 && fr < 1 && mIdx === tm - 1) ? fr : 1; }
+
       function getPaymentInfo(jam, mIdx, share) {
-        const due = Math.round(Number(share.ratio || 1) * Number(jam.shareAmount || 0) * 100) / 100;
+        const cf = getCycleFactor(jam, mIdx); const due = Math.round(Number(share.ratio || 1) * Number(jam.shareAmount || 0) * cf * 100) / 100;
         const raw = (jam.payments || {})[`${mIdx}_${share.id}`];
         if (raw === true) {
           return { due, paidAmount: due, remaining: 0, status: 'paid', logs: [] };
@@ -1626,8 +1628,7 @@
         document.getElementById('tab-members').classList.toggle('hidden', state.activeTab !== 'members');
 
         // KPIs
-        const pot = totalShares * jam.shareAmount;
-        const mIdx = jam.activeMonthIndex;
+        const mIdx = jam.activeMonthIndex; const cf = getCycleFactor(jam, mIdx); const pot = Math.round(totalShares * jam.shareAmount * cf * 100) / 100;
         let collected = 0;
         jam.shares.forEach(s => {
           const info = getPaymentInfo(jam, mIdx, s);
@@ -1647,7 +1648,7 @@
         document.getElementById('kpiTotalMembers').textContent = `${jam.shares.length} مشترك مسجل`;
 
         renderDashboard(jam, totalMonths, pot, collected);
-        renderSchedule(jam, totalMonths, pot);
+        renderSchedule(jam, totalMonths, totalShares * jam.shareAmount);
         renderMembers(jam, totalMonths);
 
         if (window.lucide) {
@@ -1717,7 +1718,7 @@
         } else if (recipients.length === 1) {
           const r = recipients[0];
           const rRatio = Number(r.ratio || 1);
-          if (rRatio < 1) {
+          if (getCycleFactor(jam, mIdx) < 1) { recNamesEl.textContent = r.name + ' (\u0646\u0635\u0641 \u062f\u0648\u0631\u0629)'; recNoteEl.textContent = '\u064a\u0633\u062a\u0644\u0645 \u0643\u0627\u0645\u0644 \u0642\u0628\u0636 \u0646\u0635\u0641 \u0627\u0644\u062f\u0648\u0631\u0629: ' + formatMoney(pot, jam.currency); } else if (rRatio < 1) {
             const entitled = Math.round(pot * rRatio * 100) / 100;
             recNamesEl.textContent = `${r.name} (نصف سهم)`;
             recNoteEl.textContent = `يستلم نصف القبض فقط: ${formatMoney(entitled, jam.currency)} — ضع شريك النصف سهم الثاني في نفس هذا الشهر ليتقاسما الـ ${formatMoney(pot, jam.currency)}`;
@@ -1802,7 +1803,7 @@
           const recipients = jam.shares.filter(s => Number(s.turnIndex) === i);
           const recText = recipients.length > 0 ? recipients.map(r => r.name).join(' + ') : '— غير محدد —';
           const monthSumRatio = recipients.reduce((a, b) => a + Number(b.ratio || 1), 0);
-          const monthPayoutDisplay = (recipients.length === 1 && monthSumRatio < 1) ? Math.round(pot * monthSumRatio * 100) / 100 : pot;
+          const cFac = getCycleFactor(jam, i); const cPot = Math.round(pot * cFac * 100) / 100; const monthPayoutDisplay = (cFac === 1 && recipients.length === 1 && monthSumRatio < 1) ? Math.round(cPot * monthSumRatio * 100) / 100 : cPot;
           const isDelivered = Boolean(jam.payouts[i]);
           const isCurrent = i === jam.activeMonthIndex;
           const paidCount = jam.shares.filter(s => getPaymentInfo(jam, i, s).status === 'paid').length;
