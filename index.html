@@ -203,7 +203,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v5.3</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v5.4</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -298,6 +298,21 @@
     </section>
 
     <section id="publicCarouselSection" class="hidden space-y-2"><div class="flex items-center justify-between px-0.5"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><h2 class="text-xs sm:text-sm font-extrabold text-slate-800">جمعيات مقترحة للانضمام</h2></div><span id="publicCarouselCount" class="text-[11px] font-bold text-slate-400">-</span></div><div id="publicCarouselList" class="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory"></div></section>
+
+    <!-- Top-of-Page Recipient Collected USD Summary -->
+    <section id="topCollectedUsdCard" class="bg-white rounded-2xl border border-emerald-200/80 p-3.5 sm:p-4 shadow-xs flex items-center justify-between gap-3">
+      <div class="min-w-0 space-y-0.5">
+        <div class="flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
+          <i data-lucide="award" class="w-3.5 h-3.5 shrink-0"></i>
+          <span id="topUsdRecipientLabel" class="truncate">صاحب الدور (الشهر 1): —</span>
+        </div>
+        <div id="topUsdMainValue" class="text-xl sm:text-2xl font-extrabold text-emerald-700 num-font leading-tight">$0</div>
+        <div id="topUsdSubText" class="text-[11px] text-slate-500 num-font truncate">—</div>
+      </div>
+      <div class="shrink-0 text-left">
+        <span id="topUsdPctBadge" class="inline-flex items-center px-2.5 py-1 rounded-xl text-xs font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200/80 num-font">0%</span>
+      </div>
+    </section>
 <!-- KPI Summary Strip -->
     <section id="kpiStrip" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
       <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs">
@@ -1785,18 +1800,34 @@
           recNoteEl.textContent = `قبض مشترك (${splitNote})`;
         }
 
+        const usdRate = Number(jam.usdRate || 90000);
+        const topPct = pot > 0 ? Math.min(100, Math.round((collected / pot) * 100)) : 0;
+        const recSummaryNames = recipients.length > 0 ? recipients.map(r => r.name).join(' + ') : 'لم يحدد بعد';
+        const topLabelEl = document.getElementById('topUsdRecipientLabel');
+        const topMainEl = document.getElementById('topUsdMainValue');
+        const topSubEl = document.getElementById('topUsdSubText');
+        const topPctEl = document.getElementById('topUsdPctBadge');
+        if (topLabelEl) topLabelEl.textContent = `صاحب الدور • الشهر ${mIdx + 1}: ${recSummaryNames}`;
+        if (topPctEl) topPctEl.textContent = `${topPct}%`;
+
         const recUsdEl = document.getElementById('recipientCollectedUsd');
-        if (recUsdEl) {
-          const usdRate = Number(jam.usdRate || 89500);
-          if (jam.currency === '$') {
-            recUsdEl.textContent = `المتجمع لصاحب الدور: $${Math.round(collected * 100) / 100} من $${Math.round(pot * 100) / 100}`;
-          } else if (jam.currency === 'ل.ل') {
-            const colUsd = Math.round((collected / usdRate) * 100) / 100;
-            const potUsd = Math.round((pot / usdRate) * 100) / 100;
-            recUsdEl.textContent = `المتجمع لصاحب الدور: ≈ $${colUsd} من $${potUsd} (${formatMoney(collected, 'ل.ل')})`;
-          } else {
-            recUsdEl.textContent = `المتجمع لصاحب الدور: ${formatMoney(collected, jam.currency)} من ${formatMoney(pot, jam.currency)}`;
-          }
+        if (jam.currency === '$') {
+          const colUsd = Math.round(collected * 100) / 100;
+          const potUsd = Math.round(pot * 100) / 100;
+          const remUsd = Math.max(0, Math.round((potUsd - colUsd) * 100) / 100);
+          if (recUsdEl) recUsdEl.textContent = `المتجمع لصاحب الدور: $${colUsd} من $${potUsd}`;
+          if (topMainEl) topMainEl.innerHTML = `$${colUsd} <span class="text-xs font-bold text-slate-400">من $${potUsd}</span>`;
+          if (topSubEl) topSubEl.textContent = remUsd > 0 ? `متبقي: $${remUsd}` : 'مكتمل التحصيل ✓';
+        } else if (jam.currency === 'ل.ل') {
+          const colUsd = Math.round((collected / usdRate) * 100) / 100;
+          const potUsd = Math.round((pot / usdRate) * 100) / 100;
+          if (recUsdEl) recUsdEl.textContent = `المتجمع لصاحب الدور: ≈ $${colUsd} من $${potUsd} (${formatMoney(collected, 'ل.ل')})`;
+          if (topMainEl) topMainEl.innerHTML = `≈ $${colUsd} <span class="text-xs font-bold text-slate-400">من $${potUsd}</span>`;
+          if (topSubEl) topSubEl.textContent = `${formatMoney(collected, 'ل.ل')} من ${formatMoney(pot, 'ل.ل')} • بسعر ${usdRate.toLocaleString('en-US')}`;
+        } else {
+          if (recUsdEl) recUsdEl.textContent = `المتجمع لصاحب الدور: ${formatMoney(collected, jam.currency)} من ${formatMoney(pot, jam.currency)}`;
+          if (topMainEl) topMainEl.innerHTML = `${formatMoney(collected, jam.currency)} <span class="text-xs font-bold text-slate-400">من ${formatMoney(pot, jam.currency)}</span>`;
+          if (topSubEl) topSubEl.textContent = `نسبة التحصيل: ${topPct}%`;
         }
 
         const payoutBtn = document.getElementById('btnTogglePayout');
