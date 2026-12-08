@@ -203,7 +203,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v5.5</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v5.6</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -313,6 +313,7 @@
         <span id="topUsdPctBadge" class="inline-flex items-center px-2.5 py-1 rounded-xl text-xs font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200/80 num-font">0%</span>
       </div>
     </section>
+<section id="balanceAlertBox" class="hidden bg-amber-50/90 border border-amber-300 rounded-2xl p-3.5 shadow-xs space-y-2 animate-fade"></section>
 <!-- KPI Summary Strip -->
     <section id="kpiStrip" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
       <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs">
@@ -1288,6 +1289,9 @@
       }
 
       function getCycleFactor(jam, mIdx) { const ts = getTotalShares(jam); const tm = getTotalMonths(jam); const fr = Math.round((ts - Math.floor(ts)) * 100) / 100; return (fr > 0 && fr < 1 && mIdx === tm - 1) ? fr : 1; }
+      function getShareFairness(jam, share) { const tm = getTotalMonths(jam); const ts = getTotalShares(jam); const r = Number(share.ratio || 1); let totalDue = 0; for (let m = 0; m < tm; m++) { totalDue += Math.round(r * Number(jam.shareAmount || 0) * getCycleFactor(jam, m) * 100) / 100; } totalDue = Math.round(totalDue * 100) / 100; const tIdx = Number(share.turnIndex || 0); const cf = getCycleFactor(jam, tIdx); const pot = Math.round(ts * Number(jam.shareAmount || 0) * cf * 100) / 100; const recs = jam.shares.filter(x => Number(x.turnIndex) === tIdx); const sumR = recs.reduce((a, b) => a + Number(b.ratio || 1), 0) || 1; const totalPayout = Math.round(pot * (r / sumR) * 100) / 100; const diff = Math.round((totalPayout - totalDue) * 100) / 100; return { totalDue, totalPayout, diff }; }
+      function autoBalanceTurns(jam) { const tm = getTotalMonths(jam); const ts = getTotalShares(jam); const hasHalfEnd = Math.round((ts - Math.floor(ts)) * 100) / 100 === 0.5; const halfSlots = jam.shares.filter(s => Number(s.ratio || 1) === 0.5); const fullShares = jam.shares.filter(s => Number(s.ratio || 1) >= 1); const usedLoad = {}; for (let i = 0; i < tm; i++) usedLoad[i] = 0; const locked = new Set(); jam.shares.forEach(s => { const m = Number(s.turnIndex || 0); if (jam.payouts && jam.payouts[m]) { locked.add(s.id); usedLoad[m] = Math.round((usedLoad[m] + Number(s.ratio || 1)) * 100) / 100; } }); const maxCap = m => (hasHalfEnd && m === tm - 1) ? 0.5 : 1; fullShares.forEach(s => { if (locked.has(s.id)) return; const cur = Number(s.turnIndex || 0); if (cur >= 0 && cur < tm && usedLoad[cur] + 1 <= maxCap(cur) + 0.001) { usedLoad[cur] = Math.round((usedLoad[cur] + 1) * 100) / 100; } else { let target = -1; for (let m = 0; m < tm; m++) { if (usedLoad[m] + 1 <= maxCap(m) + 0.001) { target = m; break; } } if (target >= 0) { s.turnIndex = target; usedLoad[target] = Math.round((usedLoad[target] + 1) * 100) / 100; } } }); halfSlots.forEach(s => { if (locked.has(s.id)) return; const cur = Number(s.turnIndex || 0); if (cur >= 0 && cur < tm && usedLoad[cur] + 0.5 <= maxCap(cur) + 0.001) { usedLoad[cur] = Math.round((usedLoad[cur] + 0.5) * 100) / 100; } else { let target = -1; for (let m = 0; m < tm; m++) { if (usedLoad[m] === 0.5 && usedLoad[m] + 0.5 <= maxCap(m) + 0.001) { target = m; break; } } if (target < 0) { for (let m = tm - 1; m >= 0; m--) { if (usedLoad[m] + 0.5 <= maxCap(m) + 0.001) { target = m; break; } } } if (target >= 0) { s.turnIndex = target; usedLoad[target] = Math.round((usedLoad[target] + 0.5) * 100) / 100; } } }); }
+      function renderBalanceAlert(jam, totalMonths) { const box = document.getElementById('balanceAlertBox'); if (!box) return; const emptyMonths = []; for (let m = 0; m < totalMonths; m++) { if (!jam.shares.some(s => Number(s.turnIndex) === m)) emptyMonths.push(m + 1); } const unbalanced = jam.shares.map(s => ({ s, f: getShareFairness(jam, s) })).filter(x => Math.abs(x.f.diff) > 0.01); if (emptyMonths.length === 0 && unbalanced.length === 0) { box.classList.add('hidden'); return; } const lines = unbalanced.slice(0, 4).map(x => '• ' + escapeHtml(x.s.name) + ': يدفع ' + formatMoney(x.f.totalDue, jam.currency) + ' ويقبض ' + formatMoney(x.f.totalPayout, jam.currency) + ' (' + (x.f.diff > 0 ? '+' : '') + formatMoney(x.f.diff, jam.currency) + ')').join('<br>'); const emptyTxt = emptyMonths.length ? 'الأشهر الفاضية: الشهر ' + emptyMonths.join('، ') + '. ' : ''; box.innerHTML = '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"><div class="space-y-1 text-xs"><div class="font-extrabold text-amber-950">⚖️ تنبيه تعادل الجمعية — في فرق بالأدوار</div><div class="text-amber-900 leading-relaxed">' + emptyTxt + lines + '</div></div>' + (!state.memberViewMode ? '<button id="btnAutoBalanceTurns" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shrink-0 transition">⚖️ موازنة الأدوار تلقائياً ✓</button>' : '') + '</div>'; box.classList.remove('hidden'); const btn = document.getElementById('btnAutoBalanceTurns'); if (btn) btn.onclick = () => { if (!guardProWrite()) return; autoBalanceTurns(jam); showToast('تم موازنة الأدوار — الكل متعادل 100% ✓'); renderAll(true); }; }
 
       function getPaymentInfo(jam, mIdx, share) {
         const cf = getCycleFactor(jam, mIdx); const due = Math.round(Number(share.ratio || 1) * Number(jam.shareAmount || 0) * cf * 100) / 100;
@@ -1716,7 +1720,7 @@
 
         renderDashboard(jam, totalMonths, pot, collected);
         renderSchedule(jam, totalMonths, totalShares * jam.shareAmount);
-        renderMembers(jam, totalMonths);
+        renderMembers(jam, totalMonths); renderBalanceAlert(jam, totalMonths);
         renderPublicCarousel();
 
         if (window.lucide) {
@@ -1999,7 +2003,7 @@
                   <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${Number(s.ratio) < 1 ? 'نصف سهم (0.5)' : 'سهم كامل'}</span>
                 </div>
                 <div class="text-xs text-slate-500 mt-0.5">
-                  دوره: <strong>الشهر ${Number(s.turnIndex) + 1}</strong> (${getMonthLabel(jam.startMonth, Number(s.turnIndex))}) • دفع ${paidMonths} من ${totalMonths} شهر
+                  دوره: <strong>الشهر ${Number(s.turnIndex) + 1}</strong> (${getMonthLabel(jam.startMonth, Number(s.turnIndex))}) • دفع ${paidMonths} من ${totalMonths} شهر • يدفع: ${formatMoney(getShareFairness(jam, s).totalDue, jam.currency)} | يقبض: ${formatMoney(getShareFairness(jam, s).totalPayout, jam.currency)} (${getShareFairness(jam, s).diff === 0 ? 'متعادل ✓' : (getShareFairness(jam, s).diff > 0 ? '+' : '') + formatMoney(getShareFairness(jam, s).diff, jam.currency)})
                 </div>
               </div>
               ${!state.memberViewMode ? `
