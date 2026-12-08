@@ -203,7 +203,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v5.4</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v5.5</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -957,6 +957,7 @@
             <select id="shareRatio" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
               <option value="1">سهم واحد (1)</option>
               <option value="0.5">نصف سهم (0.5)</option>
+              <option value="1.5">سهم ونصف (1.5) — يقبض مرتين</option>
               <option value="2">سهمان (2) — يقبض مرتين</option>
               <option value="3">3 أسهم (3) — يقبض 3 مرات</option>
               <option value="4">4 أسهم (4) — يقبض 4 مرات</option>
@@ -2648,7 +2649,7 @@
       function updateMultiTurnsUI() {
         const editId = document.getElementById('shareEditId').value;
         const val = parseFloat(document.getElementById('shareRatio').value) || 1;
-        const isMulti = !editId && val >= 2;
+        const isMulti = val >= 1.5;
         document.getElementById('singleTurnWrap').classList.toggle('hidden', isMulti);
         document.getElementById('multiTurnsWrap').classList.toggle('hidden', !isMulti);
         if (!isMulti) return;
@@ -2657,10 +2658,10 @@
         const baseMonth = getTotalMonths(jam);
         const totalOpts = baseMonth + Math.ceil(val) + 2;
         const container = document.getElementById('multiTurnsInputs');
-        const count = Math.round(val);
+        const count = val === 1.5 ? 2 : Math.round(val);
         let html = '';
         for (let k = 0; k < count; k++) {
-          const defMonth = baseMonth + k;
+          const curTurn = parseInt(document.getElementById('shareTurnIndex').value, 10); const defMonth = (editId && k === 0 && !isNaN(curTurn)) ? curTurn : (baseMonth + (editId ? k - 1 : k));
           const opts = Array.from({ length: totalOpts }, (_, i) =>
             `<option value="${i}" ${i === defMonth ? 'selected' : ''}>الشهر ${i + 1} (${getMonthLabel(jam.startMonth, i)})</option>`
           ).join('');
@@ -2708,7 +2709,7 @@
           document.getElementById('sharePhone').value = share.phone || '';
           const ratioSel = document.getElementById('shareRatio');
           ratioSel.value = String(share.ratio);
-          Array.from(ratioSel.options).forEach(o => { o.disabled = parseFloat(o.value) >= 2; });
+          Array.from(ratioSel.options).forEach(o => { o.disabled = false; });
           document.getElementById('sharePayPlan').value = share.payPlan || 'monthly';
           populateTurnSelect(jam, Number(share.turnIndex));
           updateMultiTurnsUI();
@@ -2740,7 +2741,7 @@
         const turnIndex = parseInt(document.getElementById('shareTurnIndex').value, 10) || 0;
         const payPlan = document.getElementById('sharePayPlan').value || 'monthly';
 
-        if (editId) {
+        if (editId && ratio >= 1.5) { const s = jam.shares.find(x => x.id === editId); const ts = document.querySelectorAll('[data-multi-turn]'); const t0 = ts[0] ? (parseInt(ts[0].value, 10) || 0) : turnIndex; if (s) { s.name = name + (ratio === 1.5 ? ' (سهم كامل)' : ' (سهم 1)'); s.phone = phone; s.ratio = 1; s.turnIndex = t0; s.payPlan = payPlan; } if (ratio === 1.5) { const t1 = ts[1] ? (parseInt(ts[1].value, 10) || getTotalMonths(jam)) : getTotalMonths(jam); jam.shares.push({ id: 'sh_' + Date.now() + '_h', name: name + ' (نصف سهم)', phone, ratio: 0.5, turnIndex: t1, payPlan }); } else { const cnt = Math.round(ratio); const nowTs = Date.now(); for (let k = 1; k < cnt; k++) { const tk = ts[k] ? (parseInt(ts[k].value, 10) || (getTotalMonths(jam) + k - 1)) : (getTotalMonths(jam) + k - 1); jam.shares.push({ id: 'sh_' + nowTs + '_' + k, name: name + ' (سهم ' + (k + 1) + ')', phone, ratio: 1, turnIndex: tk, payPlan }); } } showToast('تم تحديث وتقسيم الأسهم بنجاح ✓'); } else if (editId) {
           const s = jam.shares.find(x => x.id === editId);
           if (s) {
             s.name = name;
@@ -2750,7 +2751,7 @@
             s.payPlan = payPlan;
           }
           showToast('تم تحديث بيانات المشترك');
-        } else if (ratio >= 2) {
+        } else if (ratio === 1.5) { const ts = document.querySelectorAll('[data-multi-turn]'); const nowTs = Date.now(); const t0 = ts[0] ? (parseInt(ts[0].value, 10) || getTotalMonths(jam)) : getTotalMonths(jam); const t1 = ts[1] ? (parseInt(ts[1].value, 10) || (getTotalMonths(jam) + 1)) : (getTotalMonths(jam) + 1); jam.shares.push({ id: 'sh_' + nowTs + '_0', name: name + ' (سهم كامل)', phone, ratio: 1, turnIndex: t0, payPlan }); jam.shares.push({ id: 'sh_' + nowTs + '_1', name: name + ' (نصف سهم)', phone, ratio: 0.5, turnIndex: t1, payPlan }); showToast('تمت إضافة سهم ونصف بنجاح ✓'); } else if (ratio >= 2) {
           const count = Math.round(ratio);
           const turnSelects = document.querySelectorAll('[data-multi-turn]');
           const nowTs = Date.now();
