@@ -203,7 +203,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v5.2</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v5.3</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -297,7 +297,7 @@
       </div>
     </section>
 
-    <section id="publicCarouselSection" class="space-y-2"><div class="flex items-center justify-between px-0.5"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><h2 class="text-xs sm:text-sm font-extrabold text-slate-800">جمعيات مقترحة للانضمام</h2></div><span id="publicCarouselCount" class="text-[11px] font-bold text-slate-400">-</span></div><div id="publicCarouselList" class="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory"></div></section>
+    <section id="publicCarouselSection" class="hidden space-y-2"><div class="flex items-center justify-between px-0.5"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><h2 class="text-xs sm:text-sm font-extrabold text-slate-800">جمعيات مقترحة للانضمام</h2></div><span id="publicCarouselCount" class="text-[11px] font-bold text-slate-400">-</span></div><div id="publicCarouselList" class="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory"></div></section>
 <!-- KPI Summary Strip -->
     <section id="kpiStrip" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
       <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs">
@@ -372,6 +372,7 @@
             </div>
             <div id="recipientNames" class="text-lg sm:text-xl font-extrabold text-slate-900">—</div>
             <div id="recipientAmountNote" class="text-xs text-slate-600">—</div>
+            <div id="recipientCollectedUsd" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-lg num-font mt-1">—</div>
           </div>
 
           <div class="flex items-center gap-2 flex-wrap">
@@ -631,15 +632,15 @@
       <!-- Member Month Progress Summary -->
       <div class="grid grid-cols-3 gap-2 text-center">
         <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
-          <div class="text-[11px] text-slate-500 font-semibold">القسط المطلوب</div>
+          <div id="payModalDueLabel" class="text-[11px] text-slate-500 font-semibold">القسط المطلوب</div>
           <div id="payModalDue" class="text-sm font-extrabold text-slate-900 num-font mt-0.5">$0</div>
         </div>
         <div class="bg-emerald-50 rounded-xl p-2.5 border border-emerald-200/70">
-          <div class="text-[11px] text-emerald-700 font-semibold">المدفوع</div>
+          <div id="payModalPaidLabel" class="text-[11px] text-emerald-700 font-semibold">المدفوع</div>
           <div id="payModalPaid" class="text-sm font-extrabold text-emerald-700 num-font mt-0.5">$0</div>
         </div>
         <div class="bg-amber-50 rounded-xl p-2.5 border border-amber-200/70">
-          <div class="text-[11px] text-amber-800 font-semibold">المتبقي</div>
+          <div id="payModalRemLabel" class="text-[11px] text-amber-800 font-semibold">المتبقي</div>
           <div id="payModalRem" class="text-sm font-extrabold text-amber-800 num-font mt-0.5">$0</div>
         </div>
       </div>
@@ -1363,12 +1364,33 @@
                 ? `السلام عليكم ${share.name}، يعطيك العافية! أنت مغطّي ${daysCovered} يوم في «${jam.name}» بمجموع ${formatMoney(info.paidAmount, jam.currency)}، والمتبقي من الدورة ${formatMoney(info.remaining, jam.currency)}.`
                 : `السلام عليكم ${share.name}، تذكير بالدفعة اليومية في «${jam.name}»: مغطّي حتى الآن ${daysCovered} يوم، والمطلوب الآن ${formatMoney(nextDueAmt, jam.currency)} (معك حتى نهاية اليوم). المتبقي من الدورة ${formatMoney(info.remaining, jam.currency)}.`);
 
+          const prevDaysExpected = Math.min(info.due, Math.round(Math.max(0, effectiveDay - 1) * dailyAmt * 100) / 100);
+          const periodDue = dailyAmt;
+          const periodPaid = info.status === 'paid'
+            ? dailyAmt
+            : (isFuture
+                ? Math.min(dailyAmt, info.paidAmount)
+                : (isCoveredNow
+                    ? dailyAmt
+                    : (info.paidAmount >= prevDaysExpected ? Math.round((info.paidAmount - prevDaysExpected) * 100) / 100 : 0)));
+          const periodRem = info.status === 'paid'
+            ? 0
+            : (isFuture
+                ? Math.max(0, Math.round((dailyAmt - periodPaid) * 100) / 100)
+                : (isCoveredNow ? 0 : nextDueAmt));
+
           return {
             plan,
             label: 'يومي',
             badgeCls: 'bg-sky-50 text-sky-700 border-sky-200',
             installmentAmt: nextDueAmt,
             rawInstallment: dailyAmt,
+            dueLabel: 'قسط اليوم',
+            paidLabel: 'مدفوع اليوم',
+            remLabel: 'متبقي لليوم',
+            periodDue,
+            periodPaid,
+            periodRem,
             statusLine,
             waMsg,
             isUrgent: !isCoveredNow
@@ -1414,12 +1436,35 @@
                 ? `السلام عليكم ${share.name}، يعطيك العافية! أنجزت ${weeksCovered} من 4 أسابيع في «${jam.name}» بمجموع ${formatMoney(info.paidAmount, jam.currency)}، ومعك مهلة ${daysUntilNextWeek} يوم للأسبوع ${nextWeek} (${formatMoney(weeklyAmt, jam.currency)}).`
                 : `السلام عليكم ${share.name}، تذكير بالدفعة الأسبوعية (7 أيام = ${formatMoney(weeklyAmt, jam.currency)}) في «${jam.name}»: متبقي ${formatMoney(nextPayAmt, jam.currency)} لإكمال الأسبوع ${weekNum} — ${daysText}. المدفوع حتى الآن ${formatMoney(info.paidAmount, jam.currency)} من ${formatMoney(info.due, jam.currency)}.`);
 
+          const prevWeeksExpected = Math.min(info.due, Math.round(Math.max(0, weekNum - 1) * weeklyAmt * 100) / 100);
+          const periodDue = inExtraEndDays ? info.due : weeklyAmt;
+          const periodPaid = info.status === 'paid'
+            ? periodDue
+            : (isFuture
+                ? Math.min(weeklyAmt, info.paidAmount)
+                : (inExtraEndDays
+                    ? info.paidAmount
+                    : (isCoveredNow
+                        ? weeklyAmt
+                        : (info.paidAmount >= prevWeeksExpected ? Math.round((info.paidAmount - prevWeeksExpected) * 100) / 100 : 0))));
+          const periodRem = info.status === 'paid'
+            ? 0
+            : (isFuture
+                ? Math.max(0, Math.round((weeklyAmt - periodPaid) * 100) / 100)
+                : (inExtraEndDays ? info.remaining : (isCoveredNow ? 0 : nextPayAmt)));
+
           return {
             plan,
             label: 'أسبوعي',
             badgeCls: 'bg-indigo-50 text-indigo-700 border-indigo-200',
             installmentAmt: nextPayAmt,
             rawInstallment: weeklyAmt,
+            dueLabel: 'قسط الأسبوع',
+            paidLabel: 'مدفوع الأسبوع',
+            remLabel: 'متبقي للأسبوع',
+            periodDue,
+            periodPaid,
+            periodRem,
             statusLine,
             waMsg,
             isUrgent: !isCoveredNow && daysLeftInWeek <= 3
@@ -1443,6 +1488,12 @@
           badgeCls: 'bg-slate-100 text-slate-600 border-slate-200',
           installmentAmt: info.remaining,
           rawInstallment: info.due,
+          dueLabel: 'القسط المطلوب',
+          paidLabel: 'المدفوع',
+          remLabel: 'متبقي للشهر',
+          periodDue: info.due,
+          periodPaid: info.paidAmount,
+          periodRem: info.remaining,
           statusLine,
           waMsg,
           isUrgent: info.status !== 'paid' && !isFuture && daysLeftCycle <= 3
@@ -1650,6 +1701,7 @@
         renderDashboard(jam, totalMonths, pot, collected);
         renderSchedule(jam, totalMonths, totalShares * jam.shareAmount);
         renderMembers(jam, totalMonths);
+        renderPublicCarousel();
 
         if (window.lucide) {
           lucide.createIcons();
@@ -1731,6 +1783,20 @@
           const sumRatio = recipients.reduce((a, b) => a + Number(b.ratio || 1), 0) || 1;
           const splitNote = recipients.map(r => `${r.name}: ${formatMoney(pot * (Number(r.ratio || 1) / sumRatio), jam.currency)}`).join(' | ');
           recNoteEl.textContent = `قبض مشترك (${splitNote})`;
+        }
+
+        const recUsdEl = document.getElementById('recipientCollectedUsd');
+        if (recUsdEl) {
+          const usdRate = Number(jam.usdRate || 89500);
+          if (jam.currency === '$') {
+            recUsdEl.textContent = `المتجمع لصاحب الدور: $${Math.round(collected * 100) / 100} من $${Math.round(pot * 100) / 100}`;
+          } else if (jam.currency === 'ل.ل') {
+            const colUsd = Math.round((collected / usdRate) * 100) / 100;
+            const potUsd = Math.round((pot / usdRate) * 100) / 100;
+            recUsdEl.textContent = `المتجمع لصاحب الدور: ≈ $${colUsd} من $${potUsd} (${formatMoney(collected, 'ل.ل')})`;
+          } else {
+            recUsdEl.textContent = `المتجمع لصاحب الدور: ${formatMoney(collected, jam.currency)} من ${formatMoney(pot, jam.currency)}`;
+          }
         }
 
         const payoutBtn = document.getElementById('btnTogglePayout');
@@ -2160,11 +2226,16 @@
 
         document.getElementById('payModalShareId').value = share.id;
         document.getElementById('payModalTitle').textContent = `دفعات ${share.name}`;
-        document.getElementById('payModalSubtitle').textContent = `الشهر ${mIdx + 1} — ${getMonthLabel(jam.startMonth, mIdx)}`;
         const cad = getCadenceDetails(jam, mIdx, share);
-        document.getElementById('payModalDue').textContent = formatMoney(info.due, jam.currency);
-        document.getElementById('payModalPaid').textContent = formatMoney(info.paidAmount, jam.currency);
-        document.getElementById('payModalRem').textContent = formatMoney(info.remaining, jam.currency);
+        document.getElementById('payModalSubtitle').textContent = cad.plan === 'monthly'
+          ? `الشهر ${mIdx + 1} — ${getMonthLabel(jam.startMonth, mIdx)}`
+          : `الشهر ${mIdx + 1} — ${getMonthLabel(jam.startMonth, mIdx)} • متبقي الشهر: ${formatMoney(info.remaining, jam.currency)}`;
+        document.getElementById('payModalDueLabel').textContent = cad.dueLabel;
+        document.getElementById('payModalPaidLabel').textContent = cad.paidLabel;
+        document.getElementById('payModalRemLabel').textContent = cad.remLabel;
+        document.getElementById('payModalDue').textContent = formatMoney(cad.periodDue, jam.currency);
+        document.getElementById('payModalPaid').textContent = formatMoney(cad.periodPaid, jam.currency);
+        document.getElementById('payModalRem').textContent = formatMoney(cad.periodRem, jam.currency);
         document.getElementById('payModalCadenceHint').textContent = cad.statusLine;
         document.getElementById('payModalPlanSelect').value = cad.plan;
         const cadBtn = document.getElementById('btnPayCadenceInstallment');
@@ -2179,7 +2250,9 @@
 
         const amtInput = document.getElementById('payModalAmount');
         amtInput.value = '';
-        amtInput.placeholder = info.remaining > 0 ? `اكتب المبلغ (المتبقي ${formatMoney(info.remaining, jam.currency)})` : 'القسط مكتمل';
+        amtInput.placeholder = cad.periodRem > 0
+          ? `اكتب المبلغ (${cad.remLabel}: ${formatMoney(cad.periodRem, jam.currency)})`
+          : (info.remaining > 0 ? `مكتمل ${cad.plan === 'daily' ? 'اليوم' : 'الأسبوع'} ✓ (أو ادفع مقدماً)` : 'القسط مكتمل');
         document.getElementById('payModalNote').value = '';
         const fullBtn = document.getElementById('btnPayFullRemaining');
         fullBtn.textContent = info.remaining > 0 ? `دفع كامل (${formatMoney(info.remaining, jam.currency)}) ✓` : 'مكتمل الدفع ✓';
@@ -3225,7 +3298,7 @@
       if (tBtn) tBtn.addEventListener('click', toggleTheme);
       if (tBtnMob) tBtnMob.addEventListener('click', toggleTheme);
 
-      let publicJamiyyasCache=[];function renderPublicCarousel(){const l=document.getElementById('publicCarouselList'),c=document.getElementById('publicCarouselCount');if(!l)return;const a=publicJamiyyasCache;if(!a||!a.length){if(c)c.textContent='لا توجد عروض';l.innerHTML='<div class="w-full bg-white rounded-2xl border border-slate-200/80 p-3.5 text-xs text-slate-500">هل لديك مقاعد شاغرة؟ فعّل النشر من <strong>الأسهم والإعدادات</strong> لتظهر هنا.</div>';return;}if(c)c.textContent=a.length+' متاحة';l.innerHTML=a.map(p=>{const w=buildWhatsAppLink(p.organizerPhone,'السلام عليكم '+(p.organizerName||'')+'، شفت جمعية «'+p.name+'» في جمعيتي وحابب أنضم.');return '<div class="snap-start shrink-0 w-[250px] bg-white rounded-2xl border border-slate-200/80 p-3.5 space-y-2 flex flex-col justify-between"><div class="space-y-1"><div class="flex justify-between"><span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">مقاعد: '+p.openSeats+'</span><span class="text-[10px] text-slate-400 num-font">'+formatMoney(p.shareAmount,p.currency)+'/سهم</span></div><div class="font-extrabold text-sm text-slate-900 truncate">'+escapeHtml(p.name)+'</div><div class="text-xl font-extrabold text-amber-500 num-font">'+formatMoney(p.pot,p.currency)+' <span class="text-[11px] text-slate-400">قبض</span></div><div class="text-[11px] text-slate-500 truncate">'+escapeHtml(p.organizerName||'مدير الجمعية')+'</div></div><a href="'+w+'" target="_blank" class="w-full py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold text-center">انضم عبر واتساب</a></div>';}).join('');}async function loadPublicJamiyyas(){if(isOnlineMode()){try{const r=await fetch(API_BASE_URL+'/api/public-jamiyyas');const d=await r.json();if(r.ok&&Array.isArray(d.jamiyyas))publicJamiyyasCache=d.jamiyyas;}catch(e){}}renderPublicCarousel();}document.getElementById('editIsPublic').addEventListener('change',e=>{document.getElementById('editPublicFields').classList.toggle('hidden',!e.target.checked);});loadPublicJamiyyas();initApp();
+      let publicJamiyyasCache=[];function renderPublicCarousel(){const sec=document.getElementById('publicCarouselSection'),l=document.getElementById('publicCarouselList'),c=document.getElementById('publicCarouselCount');const hasSharedId=new URLSearchParams(window.location.search).has('id');const a=publicJamiyyasCache;if(sec){const hideSec=hasSharedId||Boolean(state.memberViewMode)||!a||!a.length;sec.classList.toggle('hidden',hideSec);}if(!l||!a||!a.length)return;if(c)c.textContent=a.length+' متاحة';l.innerHTML=a.map(p=>{const w=buildWhatsAppLink(p.organizerPhone,'السلام عليكم '+(p.organizerName||'')+'، شفت جمعية «'+p.name+'» في جمعيتي وحابب أنضم.');return '<div class="snap-start shrink-0 w-[250px] bg-white rounded-2xl border border-slate-200/80 p-3.5 space-y-2 flex flex-col justify-between"><div class="space-y-1"><div class="flex justify-between"><span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">مقاعد: '+p.openSeats+'</span><span class="text-[10px] text-slate-400 num-font">'+formatMoney(p.shareAmount,p.currency)+'/سهم</span></div><div class="font-extrabold text-sm text-slate-900 truncate">'+escapeHtml(p.name)+'</div><div class="text-xl font-extrabold text-amber-500 num-font">'+formatMoney(p.pot,p.currency)+' <span class="text-[11px] text-slate-400">قبض</span></div><div class="text-[11px] text-slate-500 truncate">'+escapeHtml(p.organizerName||'مدير الجمعية')+'</div></div><a href="'+w+'" target="_blank" class="w-full py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold text-center">انضم عبر واتساب</a></div>';}).join('');}async function loadPublicJamiyyas(){if(isOnlineMode()){try{const r=await fetch(API_BASE_URL+'/api/public-jamiyyas');const d=await r.json();if(r.ok&&Array.isArray(d.jamiyyas))publicJamiyyasCache=d.jamiyyas;}catch(e){}}renderPublicCarousel();}document.getElementById('editIsPublic').addEventListener('change',e=>{document.getElementById('editPublicFields').classList.toggle('hidden',!e.target.checked);});loadPublicJamiyyas();initApp();
       startLivePolling();
     })();
   </script>
