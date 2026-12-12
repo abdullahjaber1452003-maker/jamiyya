@@ -203,7 +203,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v5.6</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v5.7</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -934,6 +934,55 @@
   </div>
 
   <!-- MODAL: Add / Edit Share -->
+  <div id="modalPayout" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-200 overflow-hidden animate-fade">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">تسليم القبض (كامل أو جزئي)</h3>
+          <p id="payoutModalSubtitle" class="text-xs text-slate-500 mt-0.5">—</p>
+        </div>
+        <button type="button" data-close-modal="modalPayout" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
+            <div class="text-[11px] text-slate-500 font-bold">قيمة القبض</div>
+            <div id="payoutModalPot" class="text-xs sm:text-sm font-extrabold text-slate-900 num-font mt-0.5">—</div>
+          </div>
+          <div class="bg-emerald-50 rounded-xl p-2.5 border border-emerald-200/70">
+            <div class="text-[11px] text-emerald-700 font-bold">تم تسليمه</div>
+            <div id="payoutModalDelivered" class="text-xs sm:text-sm font-extrabold text-emerald-800 num-font mt-0.5">—</div>
+          </div>
+          <div class="bg-amber-50 rounded-xl p-2.5 border border-amber-200/70">
+            <div class="text-[11px] text-amber-800 font-bold">المتبقي</div>
+            <div id="payoutModalRemaining" class="text-xs sm:text-sm font-extrabold text-amber-900 num-font mt-0.5">—</div>
+          </div>
+        </div>
+        <div id="payoutModalCollectedNote" class="text-xs font-bold text-slate-600 bg-slate-50 border border-slate-200/70 rounded-xl px-3 py-2">—</div>
+        <form id="formPayout" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">المبلغ المسلّم الآن</label>
+            <input id="payoutModalAmount" type="number" step="any" min="0.01" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl num-font focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="أدخل المبلغ الجزئي أو الكامل">
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button id="btnPayoutFillRem" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold border border-emerald-200">تسليم المتبقي كاملاً</button>
+            <button id="btnPayoutFillCol" type="button" class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 text-[11px] font-bold border border-blue-200">المتجمّع المتاح بالصندوق</button>
+            <button id="btnPayoutReset" type="button" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold border border-rose-200">تصفير التسليم</button>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظة (اختياري)</label>
+            <input id="payoutModalNote" type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="مثلاً: دفعة أولى كاش / تحويل ويش">
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold transition">تسجيل دفعة التسليم ✓</button>
+        </form>
+        <div id="payoutModalLogWrap" class="hidden space-y-1.5 pt-2 border-t border-slate-100">
+          <div class="text-xs font-extrabold text-slate-700">سجل دفعات التسليم لهذا الشهر</div>
+          <div id="payoutModalLog" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="modalShare" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl animate-fade">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1289,6 +1338,8 @@
       }
 
       function getCycleFactor(jam, mIdx) { const ts = getTotalShares(jam); const tm = getTotalMonths(jam); const fr = Math.round((ts - Math.floor(ts)) * 100) / 100; return (fr > 0 && fr < 1 && mIdx === tm - 1) ? fr : 1; }
+      function getMonthEntitledPot(jam, mIdx) { const ts = getTotalShares(jam); const cf = getCycleFactor(jam, mIdx); const pot = Math.round(ts * Number(jam.shareAmount || 0) * cf * 100) / 100; const recs = jam.shares.filter(s => Number(s.turnIndex) === mIdx); if (cf === 1 && recs.length === 1 && Number(recs[0].ratio || 1) < 1) return Math.round(pot * Number(recs[0].ratio || 1) * 100) / 100; return pot; }
+      function getPayoutInfo(jam, mIdx) { const pot = getMonthEntitledPot(jam, mIdx); const raw = jam.payouts ? jam.payouts[mIdx] : null; if (raw === true) return { pot, deliveredAmount: pot, remaining: 0, isFull: true, isPartial: false, log: [] }; if (raw && typeof raw === "object") { const del = Math.max(0, Math.round(Number(raw.deliveredAmount || 0) * 100) / 100); const rem = Math.max(0, Math.round((pot - del) * 100) / 100); const isFull = pot > 0 ? del >= pot - 0.01 : del > 0; return { pot, deliveredAmount: del, remaining: rem, isFull, isPartial: del > 0 && !isFull, log: Array.isArray(raw.log) ? raw.log : [] }; } return { pot, deliveredAmount: 0, remaining: pot, isFull: false, isPartial: false, log: [] }; }
       function getShareFairness(jam, share) { const tm = getTotalMonths(jam); const ts = getTotalShares(jam); const r = Number(share.ratio || 1); let totalDue = 0; for (let m = 0; m < tm; m++) { totalDue += Math.round(r * Number(jam.shareAmount || 0) * getCycleFactor(jam, m) * 100) / 100; } totalDue = Math.round(totalDue * 100) / 100; const tIdx = Number(share.turnIndex || 0); const cf = getCycleFactor(jam, tIdx); const pot = Math.round(ts * Number(jam.shareAmount || 0) * cf * 100) / 100; const recs = jam.shares.filter(x => Number(x.turnIndex) === tIdx); const sumR = recs.reduce((a, b) => a + Number(b.ratio || 1), 0) || 1; const totalPayout = Math.round(pot * (r / sumR) * 100) / 100; const diff = Math.round((totalPayout - totalDue) * 100) / 100; return { totalDue, totalPayout, diff }; }
       function autoBalanceTurns(jam) { const tm = getTotalMonths(jam); const ts = getTotalShares(jam); const hasHalfEnd = Math.round((ts - Math.floor(ts)) * 100) / 100 === 0.5; const halfSlots = jam.shares.filter(s => Number(s.ratio || 1) === 0.5); const fullShares = jam.shares.filter(s => Number(s.ratio || 1) >= 1); const usedLoad = {}; for (let i = 0; i < tm; i++) usedLoad[i] = 0; const locked = new Set(); jam.shares.forEach(s => { const m = Number(s.turnIndex || 0); if (jam.payouts && jam.payouts[m]) { locked.add(s.id); usedLoad[m] = Math.round((usedLoad[m] + Number(s.ratio || 1)) * 100) / 100; } }); const maxCap = m => (hasHalfEnd && m === tm - 1) ? 0.5 : 1; fullShares.forEach(s => { if (locked.has(s.id)) return; const cur = Number(s.turnIndex || 0); if (cur >= 0 && cur < tm && usedLoad[cur] + 1 <= maxCap(cur) + 0.001) { usedLoad[cur] = Math.round((usedLoad[cur] + 1) * 100) / 100; } else { let target = -1; for (let m = 0; m < tm; m++) { if (usedLoad[m] + 1 <= maxCap(m) + 0.001) { target = m; break; } } if (target >= 0) { s.turnIndex = target; usedLoad[target] = Math.round((usedLoad[target] + 1) * 100) / 100; } } }); halfSlots.forEach(s => { if (locked.has(s.id)) return; const cur = Number(s.turnIndex || 0); if (cur >= 0 && cur < tm && usedLoad[cur] + 0.5 <= maxCap(cur) + 0.001) { usedLoad[cur] = Math.round((usedLoad[cur] + 0.5) * 100) / 100; } else { let target = -1; for (let m = 0; m < tm; m++) { if (usedLoad[m] === 0.5 && usedLoad[m] + 0.5 <= maxCap(m) + 0.001) { target = m; break; } } if (target < 0) { for (let m = tm - 1; m >= 0; m--) { if (usedLoad[m] + 0.5 <= maxCap(m) + 0.001) { target = m; break; } } } if (target >= 0) { s.turnIndex = target; usedLoad[target] = Math.round((usedLoad[target] + 0.5) * 100) / 100; } } }); }
       function renderBalanceAlert(jam, totalMonths) { const box = document.getElementById('balanceAlertBox'); if (!box) return; const emptyMonths = []; for (let m = 0; m < totalMonths; m++) { if (!jam.shares.some(s => Number(s.turnIndex) === m)) emptyMonths.push(m + 1); } const unbalanced = jam.shares.map(s => ({ s, f: getShareFairness(jam, s) })).filter(x => Math.abs(x.f.diff) > 0.01); if (emptyMonths.length === 0 && unbalanced.length === 0) { box.classList.add('hidden'); return; } const lines = unbalanced.slice(0, 4).map(x => '• ' + escapeHtml(x.s.name) + ': يدفع ' + formatMoney(x.f.totalDue, jam.currency) + ' ويقبض ' + formatMoney(x.f.totalPayout, jam.currency) + ' (' + (x.f.diff > 0 ? '+' : '') + formatMoney(x.f.diff, jam.currency) + ')').join('<br>'); const emptyTxt = emptyMonths.length ? 'الأشهر الفاضية: الشهر ' + emptyMonths.join('، ') + '. ' : ''; box.innerHTML = '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"><div class="space-y-1 text-xs"><div class="font-extrabold text-amber-950">⚖️ تنبيه تعادل الجمعية — في فرق بالأدوار</div><div class="text-amber-900 leading-relaxed">' + emptyTxt + lines + '</div></div>' + (!state.memberViewMode ? '<button id="btnAutoBalanceTurns" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shrink-0 transition">⚖️ موازنة الأدوار تلقائياً ✓</button>' : '') + '</div>'; box.classList.remove('hidden'); const btn = document.getElementById('btnAutoBalanceTurns'); if (btn) btn.onclick = () => { if (!guardProWrite()) return; autoBalanceTurns(jam); showToast('تم موازنة الأدوار — الكل متعادل 100% ✓'); renderAll(true); }; }
@@ -1707,7 +1758,7 @@
         });
         collected = Math.round(collected * 100) / 100;
         const remaining = Math.max(0, pot - collected);
-        const completedMonthsCount = Object.keys(jam.payouts).filter(k => jam.payouts[k] && Number(k) < totalMonths).length;
+        const completedMonthsCount = Object.keys(jam.payouts).filter(k => Number(k) < totalMonths && getPayoutInfo(jam, Number(k)).isFull).length;
 
         document.getElementById('kpiPot').textContent = formatMoney(pot, jam.currency);
         document.getElementById('kpiShareInfo').textContent = `${totalShares} سهم × ${formatMoney(jam.shareAmount, jam.currency)}`;
@@ -1780,7 +1831,7 @@
         document.getElementById('btnNextMonth').disabled = mIdx >= totalMonths - 1;
 
         const recipients = jam.shares.filter(s => Number(s.turnIndex) === mIdx);
-        const isDelivered = Boolean(jam.payouts[mIdx]);
+        const pInfo = getPayoutInfo(jam, mIdx); const isDelivered = pInfo.isFull; const isPartialPayout = pInfo.isPartial;
         const recNamesEl = document.getElementById('recipientNames');
         const recNoteEl = document.getElementById('recipientAmountNote');
 
@@ -1841,12 +1892,17 @@
 
         if (isDelivered) {
           payoutBtn.className = 'admin-only inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition shadow-sm w-full sm:w-auto bg-emerald-700 hover:bg-emerald-800 text-white';
-          payoutBtnText.textContent = 'تم تسليم القبض ✓';
+          payoutBtnText.textContent = 'تم تسليم القبض ✓ (التفاصيل)';
           readonlyBadge.textContent = 'تم تسليم القبض ✓';
           readonlyBadge.className = state.memberViewMode ? 'text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-600 text-white' : 'hidden';
+        } else if (isPartialPayout) {
+          payoutBtn.className = 'admin-only inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition shadow-sm w-full sm:w-auto bg-amber-500 hover:bg-amber-600 text-white';
+          payoutBtnText.textContent = `تسليم جزئي: ${formatMoney(pInfo.deliveredAmount, jam.currency)} (متبقي ${formatMoney(pInfo.remaining, jam.currency)})`;
+          readonlyBadge.textContent = `تسليم جزئي (${formatMoney(pInfo.deliveredAmount, jam.currency)})`;
+          readonlyBadge.className = state.memberViewMode ? 'text-xs font-bold px-3 py-1.5 rounded-full bg-amber-500 text-white' : 'hidden';
         } else {
           payoutBtn.className = 'admin-only inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition shadow-sm w-full sm:w-auto bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300';
-          payoutBtnText.textContent = 'تأكيد تسليم القبض';
+          payoutBtnText.textContent = 'تسليم القبض (كامل أو جزئي)';
           readonlyBadge.textContent = 'قيد التجميع';
           readonlyBadge.className = state.memberViewMode ? 'text-xs font-bold px-3 py-1.5 rounded-full bg-amber-100 text-amber-900' : 'hidden';
         }
@@ -1906,7 +1962,7 @@
           const recText = recipients.length > 0 ? recipients.map(r => r.name).join(' + ') : '— غير محدد —';
           const monthSumRatio = recipients.reduce((a, b) => a + Number(b.ratio || 1), 0);
           const cFac = getCycleFactor(jam, i); const cPot = Math.round(pot * cFac * 100) / 100; const monthPayoutDisplay = (cFac === 1 && recipients.length === 1 && monthSumRatio < 1) ? Math.round(cPot * monthSumRatio * 100) / 100 : cPot;
-          const isDelivered = Boolean(jam.payouts[i]);
+          const pInfoRow = getPayoutInfo(jam, i); const isDelivered = pInfoRow.isFull; const isPartialRow = pInfoRow.isPartial;
           const isCurrent = i === jam.activeMonthIndex;
           const paidCount = jam.shares.filter(s => getPaymentInfo(jam, i, s).status === 'paid').length;
 
@@ -1933,9 +1989,9 @@
                 <div class="text-[11px] font-bold px-2 py-0.5 rounded-full inline-block ${
                   isDelivered
                     ? 'bg-emerald-100 text-emerald-800'
-                    : (isCurrent ? 'bg-blue-100 text-blue-800' : 'bg-slate-200/70 text-slate-600')
+                    : (isPartialRow ? 'bg-amber-100 text-amber-900' : (isCurrent ? 'bg-blue-100 text-blue-800' : 'bg-slate-200/70 text-slate-600'))
                 }">
-                  ${isDelivered ? 'تم التسليم ✓' : (isCurrent ? 'الشهر الحالي' : 'قادم')}
+                  ${isDelivered ? 'تم التسليم ✓' : (isPartialRow ? `تسليم جزئي (${formatMoney(pInfoRow.deliveredAmount, jam.currency)})` : (isCurrent ? 'الشهر الحالي' : 'قادم'))}
                 </div>
               </div>
             </button>
@@ -2227,17 +2283,99 @@
         }
       });
 
-      document.getElementById('btnTogglePayout').addEventListener('click', () => {
+      function openPayoutModal() {
         const jam = getActiveJamiyya();
         const mIdx = jam.activeMonthIndex;
-        if (jam.payouts[mIdx]) {
-          delete jam.payouts[mIdx];
-          showToast('تم التراجع عن تأكيد تسليم القبض');
+        const pInfo = getPayoutInfo(jam, mIdx);
+        const recs = jam.shares.filter(s => Number(s.turnIndex) === mIdx);
+        const recLabel = recs.length ? recs.map(r => r.name).join(' + ') : 'غير محدد';
+        let collected = 0;
+        jam.shares.forEach(s => { collected += getPaymentInfo(jam, mIdx, s).paidAmount; });
+        collected = Math.round(collected * 100) / 100;
+        const availCash = Math.max(0, Math.round((collected - pInfo.deliveredAmount) * 100) / 100);
+        document.getElementById('payoutModalSubtitle').textContent = `الشهر ${mIdx + 1} (${getMonthLabel(jam.startMonth, mIdx)}) — المستلم: ${recLabel}`;
+        document.getElementById('payoutModalPot').textContent = formatMoney(pInfo.pot, jam.currency);
+        document.getElementById('payoutModalDelivered').textContent = formatMoney(pInfo.deliveredAmount, jam.currency);
+        document.getElementById('payoutModalRemaining').textContent = formatMoney(pInfo.remaining, jam.currency);
+        document.getElementById('payoutModalCollectedNote').textContent = `المتجمّع بالصندوق: ${formatMoney(collected, jam.currency)} • المتاح حالياً للتسليم: ${formatMoney(availCash, jam.currency)}`;
+        document.getElementById('payoutModalAmount').value = pInfo.remaining > 0 ? pInfo.remaining : '';
+        document.getElementById('payoutModalNote').value = '';
+        const logWrap = document.getElementById('payoutModalLogWrap');
+        const logEl = document.getElementById('payoutModalLog');
+        if (pInfo.log.length > 0) {
+          logWrap.classList.remove('hidden');
+          logEl.innerHTML = pInfo.log.map((item, idx) => `
+            <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200/70 rounded-xl px-3 py-2 text-xs">
+              <div>
+                <span class="font-extrabold text-emerald-700 num-font">${formatMoney(item.amount, jam.currency)}</span>
+                <span class="text-slate-500 mr-1.5">${item.date || ''}</span>
+                ${item.note ? `<div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(item.note)}</div>` : ''}
+              </div>
+              <button type="button" data-del-payout-log="${idx}" class="p-1 text-rose-500 hover:bg-rose-50 rounded-lg font-bold">✕</button>
+            </div>
+          `).join('');
         } else {
-          jam.payouts[mIdx] = true;
-          pushJamNotification(jam, 'payout', `تم تأكيد تسليم قبض الشهر ${mIdx + 1} (${getMonthLabel(jam.startMonth, mIdx)}) ✓`, false);
-          showToast('مبارك! تم تسجيل تسليم القبض لهذا الشهر ✓');
+          logWrap.classList.add('hidden');
+          logEl.innerHTML = '';
         }
+        document.getElementById('modalPayout').classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+      }
+      document.getElementById('btnTogglePayout').addEventListener('click', openPayoutModal);
+      document.getElementById('btnPayoutFillRem').addEventListener('click', () => {
+        const jam = getActiveJamiyya();
+        const pInfo = getPayoutInfo(jam, jam.activeMonthIndex);
+        document.getElementById('payoutModalAmount').value = pInfo.remaining > 0 ? pInfo.remaining : '';
+      });
+      document.getElementById('btnPayoutFillCol').addEventListener('click', () => {
+        const jam = getActiveJamiyya();
+        const mIdx = jam.activeMonthIndex;
+        const pInfo = getPayoutInfo(jam, mIdx);
+        let collected = 0;
+        jam.shares.forEach(s => { collected += getPaymentInfo(jam, mIdx, s).paidAmount; });
+        const avail = Math.max(0, Math.round((collected - pInfo.deliveredAmount) * 100) / 100);
+        document.getElementById('payoutModalAmount').value = avail > 0 ? avail : '';
+      });
+      document.getElementById('btnPayoutReset').addEventListener('click', () => {
+        if (!guardProWrite()) return;
+        const jam = getActiveJamiyya();
+        delete jam.payouts[jam.activeMonthIndex];
+        showToast('تم تصفير تسليم القبض لهذا الشهر');
+        closeModal('modalPayout');
+        renderAll(true);
+      });
+      document.getElementById('payoutModalLog').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-del-payout-log]');
+        if (!btn || !guardProWrite()) return;
+        const jam = getActiveJamiyya();
+        const mIdx = jam.activeMonthIndex;
+        const idx = parseInt(btn.dataset.delPayoutLog, 10);
+        const cur = jam.payouts[mIdx];
+        if (cur && typeof cur === 'object' && Array.isArray(cur.log)) {
+          cur.log.splice(idx, 1);
+          cur.deliveredAmount = Math.round(cur.log.reduce((a, b) => a + Number(b.amount || 0), 0) * 100) / 100;
+          if (cur.deliveredAmount <= 0 && cur.log.length === 0) delete jam.payouts[mIdx];
+          showToast('تم حذف دفعة التسليم');
+          renderAll(true);
+          openPayoutModal();
+        }
+      });
+      document.getElementById('formPayout').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!guardProWrite()) return;
+        const jam = getActiveJamiyya();
+        const mIdx = jam.activeMonthIndex;
+        const amt = Math.round((parseFloat(document.getElementById('payoutModalAmount').value) || 0) * 100) / 100;
+        if (amt <= 0) { showToast('يرجى إدخال مبلغ صحيح أكبر من 0', 'error'); return; }
+        const note = document.getElementById('payoutModalNote').value.trim();
+        const prev = getPayoutInfo(jam, mIdx);
+        const log = [...prev.log, { amount: amt, note, date: new Date().toISOString().slice(0, 10) }];
+        const newDel = Math.round((prev.deliveredAmount + amt) * 100) / 100;
+        jam.payouts[mIdx] = { deliveredAmount: newDel, log };
+        const isNowFull = prev.pot > 0 ? newDel >= prev.pot - 0.01 : newDel > 0;
+        pushJamNotification(jam, 'payout', isNowFull ? `تم استكمال تسليم قبض الشهر ${mIdx + 1} (${formatMoney(newDel, jam.currency)}) ✓` : `تسليم جزئي للقبض (الشهر ${mIdx + 1}): ${formatMoney(amt, jam.currency)} — إجمالي المسلّم ${formatMoney(newDel, jam.currency)}`, false);
+        showToast(isNowFull ? 'مبارك! تم تسليم كامل القبض ✓' : `تم تسجيل تسليم جزئي: ${formatMoney(amt, jam.currency)} ✓`);
+        closeModal('modalPayout');
         renderAll(true);
       });
 
