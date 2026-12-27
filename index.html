@@ -203,7 +203,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v5.7</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v5.8</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -1348,16 +1348,16 @@
         const cf = getCycleFactor(jam, mIdx); const due = Math.round(Number(share.ratio || 1) * Number(jam.shareAmount || 0) * cf * 100) / 100;
         const raw = (jam.payments || {})[`${mIdx}_${share.id}`];
         if (raw === true) {
-          return { due, paidAmount: due, remaining: 0, status: 'paid', logs: [] };
+          return { due, paidAmount: due, remaining: 0, overpaid: 0, status: 'paid', logs: [] };
         }
         if (raw && typeof raw === 'object') {
           const paidAmount = Math.round(Number(raw.paidAmount || 0) * 100) / 100;
           const remaining = Math.max(0, Math.round((due - paidAmount) * 100) / 100);
           const status = paidAmount >= due && due > 0 ? 'paid' : (paidAmount > 0 ? 'partial' : 'unpaid');
           const logs = Array.isArray(raw.logs) ? raw.logs : [];
-          return { due, paidAmount, remaining, status, logs };
+          const overpaid = paidAmount > due + 0.01 ? Math.round((paidAmount - due) * 100) / 100 : 0; return { due, paidAmount, remaining, overpaid, status, logs };
         }
-        return { due, paidAmount: 0, remaining: due, status: 'unpaid', logs: [] };
+        return { due, paidAmount: 0, remaining: due, overpaid: 0, status: 'unpaid', logs: [] };
       }
 
       function parseStartConfig(startMonthStr) {
@@ -1951,7 +1951,7 @@
           return;
         }
 
-        listEl.innerHTML='<div class="overflow-hidden rounded-xl border border-slate-200/80"><table class="w-full text-right border-collapse"><thead class="bg-slate-50 text-[11px] font-extrabold text-slate-500 border-b border-slate-200/80"><tr><th class="py-2.5 pr-3 pl-2">\u0627\u0644\u0627\u0633\u0645</th><th class="py-2.5 px-2 text-center">\u0627\u0644\u0645\u062f\u0641\u0648\u0639</th><th class="py-2.5 pl-3 pr-2 text-left">\u0627\u0644\u0645\u062a\u0628\u0642\u064a</th></tr></thead><tbody class="divide-y divide-slate-100">'+filtered.map(s=>{const info=getPaymentInfo(jam,mIdx,s);const cad=getCadenceDetails(jam,mIdx,s);const waUrl=buildWhatsAppLink(s.phone,cad.waMsg);const waBtn=!state.memberViewMode?'<a href="'+waUrl+'" target="_blank" rel="noopener noreferrer" title="\u0648\u0627\u062a\u0633\u0627\u0628" class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 shrink-0"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i></a>':'';const isTurn=Number(s.turnIndex)===mIdx;const dot=info.status==='paid'?'bg-emerald-400':(info.status==='partial'?'bg-amber-400':'bg-slate-500');const remHtml=info.status==='paid'?'<span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">\u0645\u0643\u062a\u0645\u0644 \u2713</span>':'<span class="font-extrabold text-amber-500 num-font">'+formatMoney(info.remaining,jam.currency)+'</span>';const paidCls=info.paidAmount>0?'text-emerald-500 font-bold':'text-slate-400';return '<tr data-open-pay="'+escapeHtml(s.id)+'" class="hover:bg-slate-50 cursor-pointer transition"><td class="py-2.5 pr-3 pl-2"><div class="flex items-center gap-2 min-w-0"><span class="w-2 h-2 rounded-full shrink-0 '+dot+'"></span><span class="font-bold text-xs sm:text-sm text-slate-900 truncate">'+escapeHtml(s.name)+'</span>'+(isTurn?'<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 shrink-0">\u062f\u0648\u0631\u0647</span>':'')+'</div></td><td class="py-2.5 px-2 text-center text-xs sm:text-sm num-font '+paidCls+'">'+formatMoney(info.paidAmount,jam.currency)+'</td><td class="py-2.5 pl-3 pr-2 text-left text-xs sm:text-sm whitespace-nowrap"><div class="flex items-center justify-end gap-1.5">'+remHtml+waBtn+'</div></td></tr>';}).join('')+'</tbody></table></div><div class="text-[11px] text-slate-400 text-center pt-2">\u0627\u0636\u063a\u0637 \u0639\u0644\u0649 \u0623\u064a \u0627\u0633\u0645 \u0644\u062a\u0633\u062c\u064a\u0644 \u062f\u0641\u0639\u0629 (\u062c\u0632\u0626\u064a \u0623\u0648 \u0643\u0627\u0645\u0644)</div>';
+        listEl.innerHTML='<div class="overflow-hidden rounded-xl border border-slate-200/80"><table class="w-full text-right border-collapse"><thead class="bg-slate-50 text-[11px] font-extrabold text-slate-500 border-b border-slate-200/80"><tr><th class="py-2.5 pr-3 pl-2">\u0627\u0644\u0627\u0633\u0645</th><th class="py-2.5 px-2 text-center">\u0627\u0644\u0645\u062f\u0641\u0648\u0639</th><th class="py-2.5 pl-3 pr-2 text-left">\u0627\u0644\u0645\u062a\u0628\u0642\u064a</th></tr></thead><tbody class="divide-y divide-slate-100">'+filtered.map(s=>{const info=getPaymentInfo(jam,mIdx,s);const cad=getCadenceDetails(jam,mIdx,s);const waUrl=buildWhatsAppLink(s.phone,cad.waMsg);const waBtn=!state.memberViewMode?'<a href="'+waUrl+'" target="_blank" rel="noopener noreferrer" title="\u0648\u0627\u062a\u0633\u0627\u0628" class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 shrink-0"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i></a>':'';const isTurn=Number(s.turnIndex)===mIdx;const dot=info.status==='paid'?'bg-emerald-400':(info.status==='partial'?'bg-amber-400':'bg-slate-500');const remHtml=info.overpaid>0?'<span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-sky-50 text-sky-700 border border-sky-200">\u0645\u062f\u0641\u0648\u0639 \u0632\u064a\u0627\u062f\u0629 +'+formatMoney(info.overpaid,jam.currency)+'</span>':(info.status==='paid'?'<span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">\u0645\u0643\u062a\u0645\u0644 \u2713</span>':'<span class="font-extrabold text-amber-500 num-font">'+formatMoney(info.remaining,jam.currency)+'</span>');const paidCls=info.paidAmount>0?'text-emerald-500 font-bold':'text-slate-400';return '<tr data-open-pay="'+escapeHtml(s.id)+'" class="hover:bg-slate-50 cursor-pointer transition"><td class="py-2.5 pr-3 pl-2"><div class="flex items-center gap-2 min-w-0"><span class="w-2 h-2 rounded-full shrink-0 '+dot+'"></span><span class="font-bold text-xs sm:text-sm text-slate-900 truncate">'+escapeHtml(s.name)+'</span>'+(isTurn?'<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 shrink-0">\u062f\u0648\u0631\u0647</span>':'')+'</div></td><td class="py-2.5 px-2 text-center text-xs sm:text-sm num-font '+paidCls+'">'+formatMoney(info.paidAmount,jam.currency)+'</td><td class="py-2.5 pl-3 pr-2 text-left text-xs sm:text-sm whitespace-nowrap"><div class="flex items-center justify-end gap-1.5">'+remHtml+waBtn+'</div></td></tr>';}).join('')+'</tbody></table></div><div class="text-[11px] text-slate-400 text-center pt-2">\u0627\u0636\u063a\u0637 \u0639\u0644\u0649 \u0623\u064a \u0627\u0633\u0645 \u0644\u062a\u0633\u062c\u064a\u0644 \u062f\u0641\u0639\u0629 (\u062c\u0632\u0626\u064a \u0623\u0648 \u0643\u0627\u0645\u0644)</div>';
       }
 
       function renderSchedule(jam, totalMonths, pot) {
@@ -2411,6 +2411,7 @@
         document.getElementById('payModalPaid').textContent = formatMoney(cad.periodPaid, jam.currency);
         document.getElementById('payModalRem').textContent = formatMoney(cad.periodRem, jam.currency);
         document.getElementById('payModalCadenceHint').textContent = cad.statusLine;
+if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent = 'مدفوع زيادة'; document.getElementById('payModalRem').textContent = `+${formatMoney(info.overpaid, jam.currency)}`; document.getElementById('payModalCadenceHint').textContent = `مدفوع زيادة بمقدار ${formatMoney(info.overpaid, jam.currency)} فوق المطلوب لهذا الشهر`; }
         document.getElementById('payModalPlanSelect').value = cad.plan;
         const cadBtn = document.getElementById('btnPayCadenceInstallment');
         if (cad.plan !== 'monthly' && info.remaining > 0 && cad.installmentAmt > 0 && cad.installmentAmt < info.remaining) {
@@ -2462,26 +2463,69 @@
         if (!guardProWrite()) return;
         const jam = getActiveJamiyya();
         const mIdx = jam.activeMonthIndex;
+        const totalMonths = getTotalMonths(jam);
         const share = jam.shares.find(s => s.id === shareId);
         if (!share) return;
-        const key = `${mIdx}_${share.id}`;
-        const info = getPaymentInfo(jam, mIdx, share);
-        const existingLogs = info.logs.slice();
-        if (jam.payments[key] === true && existingLogs.length === 0) {
-          existingLogs.push({ id: 'p_init', amount: info.due, date: new Date().toISOString().slice(0, 10), note: 'دفع كامل' });
+        let left = Math.round(Number(amount) * 100) / 100;
+        if (left <= 0) return;
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const pushToMonth = (targetM, amt, logNote) => {
+          const k = `${targetM}_${share.id}`;
+          const tInfo = getPaymentInfo(jam, targetM, share);
+          const logs = tInfo.logs.slice();
+          if (jam.payments[k] === true && logs.length === 0) {
+            logs.push({ id: 'p_init', amount: tInfo.due, date: todayStr, note: 'دفع كامل' });
+          }
+          logs.unshift({
+            id: 'p_' + Date.now() + '_' + targetM + '_' + Math.floor(Math.random() * 1000),
+            amount: amt,
+            date: todayStr,
+            note: logNote || ''
+          });
+          const tot = Math.round(logs.reduce((acc, l) => acc + Number(l.amount || 0), 0) * 100) / 100;
+          jam.payments[k] = { paidAmount: tot, logs };
+        };
+        const carried = [];
+        let curApplied = 0;
+        let finalOverpaid = 0;
+        for (let cur = mIdx; cur < totalMonths && left > 0; cur++) {
+          const cInfo = getPaymentInfo(jam, cur, share);
+          if (cur === totalMonths - 1) {
+            const isOver = left > cInfo.remaining + 0.01;
+            const logNote = cur === mIdx
+              ? (note ? (isOver ? `${note} (مدفوع زيادة)` : note) : (isOver ? 'مدفوع زيادة بآخر شهر' : ''))
+              : (note ? `${note} (مُرحّل من الشهر ${mIdx + 1})` : `مُرحّل تلقائياً من الشهر ${mIdx + 1}`);
+            pushToMonth(cur, left, logNote);
+            if (cur === mIdx) curApplied = left;
+            else carried.push({ month: cur + 1, amount: left });
+            finalOverpaid = getPaymentInfo(jam, cur, share).overpaid;
+            left = 0;
+          } else if (cInfo.remaining > 0) {
+            const take = Math.round(Math.min(left, cInfo.remaining) * 100) / 100;
+            const logNote = cur === mIdx
+              ? (note || '')
+              : (note ? `${note} (مُرحّل من الشهر ${mIdx + 1})` : `مُرحّل تلقائياً من الشهر ${mIdx + 1}`);
+            pushToMonth(cur, take, logNote);
+            if (cur === mIdx) curApplied = take;
+            else carried.push({ month: cur + 1, amount: take });
+            left = Math.round((left - take) * 100) / 100;
+          }
         }
-        const addAmt = Math.round(Number(amount) * 100) / 100;
-        if (addAmt <= 0) return;
-        existingLogs.unshift({
-          id: 'p_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
-          amount: addAmt,
-          date: new Date().toISOString().slice(0, 10),
-          note: note || ''
-        });
-        const newTotal = Math.round(existingLogs.reduce((acc, l) => acc + Number(l.amount || 0), 0) * 100) / 100;
-        jam.payments[key] = { paidAmount: newTotal, logs: existingLogs };
-        pushJamNotification(jam, 'payment', `تم تسجيل دفعة ${formatMoney(addAmt, jam.currency)} لـ ${share.name} (الشهر ${mIdx + 1})`, false);
-        showToast(`تم تسجيل دفعة ${formatMoney(addAmt, jam.currency)} لـ ${share.name} ✓`);
+        if (carried.length > 0) {
+          const parts = carried.map(c => `${formatMoney(c.amount, jam.currency)} للشهر ${c.month}`).join('، ');
+          const msg = curApplied > 0
+            ? `تم سداد ${formatMoney(curApplied, jam.currency)} لـ ${share.name} (الشهر ${mIdx + 1}) وترحيل ${parts} ✓`
+            : `الشهر ${mIdx + 1} مكتمل — تم ترحيل ${parts} لـ ${share.name} ✓`;
+          pushJamNotification(jam, 'payment', msg, false);
+          showToast(finalOverpaid > 0 ? `${msg} • مدفوع زيادة +${formatMoney(finalOverpaid, jam.currency)}` : msg);
+        } else if (finalOverpaid > 0) {
+          const msg = `تم تسجيل ${formatMoney(curApplied, jam.currency)} لـ ${share.name} • مدفوع زيادة +${formatMoney(finalOverpaid, jam.currency)}`;
+          pushJamNotification(jam, 'payment', msg, false);
+          showToast(msg);
+        } else {
+          pushJamNotification(jam, 'payment', `تم تسجيل دفعة ${formatMoney(curApplied, jam.currency)} لـ ${share.name} (الشهر ${mIdx + 1})`, false);
+          showToast(`تم تسجيل دفعة ${formatMoney(curApplied, jam.currency)} لـ ${share.name} ✓`);
+        }
         renderAll(true);
         openPaymentModal(shareId);
       }
