@@ -203,7 +203,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v5.8</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v5.9</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -308,6 +308,7 @@
         </div>
         <div id="topUsdMainValue" class="text-xl sm:text-2xl font-extrabold text-emerald-700 num-font leading-tight">$0</div>
         <div id="topUsdSubText" class="text-[11px] text-slate-500 num-font truncate">—</div>
+        <div id="topUsdPayoutStatus" class="hidden inline-flex items-center gap-1 text-[11px] font-extrabold px-2 py-0.5 rounded-lg num-font mt-1"></div>
       </div>
       <div class="shrink-0 text-left">
         <span id="topUsdPctBadge" class="inline-flex items-center px-2.5 py-1 rounded-xl text-xs font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200/80 num-font">0%</span>
@@ -389,6 +390,7 @@
             <div id="recipientNames" class="text-lg sm:text-xl font-extrabold text-slate-900">—</div>
             <div id="recipientAmountNote" class="text-xs text-slate-600">—</div>
             <div id="recipientCollectedUsd" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-lg num-font mt-1">—</div>
+            <div id="recipientPayoutStatus" class="hidden inline-flex items-center gap-1.5 text-xs font-extrabold px-2.5 py-1 rounded-lg num-font mt-1"></div>
           </div>
 
           <div class="flex items-center gap-2 flex-wrap">
@@ -1886,6 +1888,24 @@
           if (topSubEl) topSubEl.textContent = `نسبة التحصيل: ${topPct}%`;
         }
 
+        const topPayEl = document.getElementById('topUsdPayoutStatus');
+        const recPayEl = document.getElementById('recipientPayoutStatus');
+        const fmtWithUsd = (amt) => jam.currency === 'ل.ل' ? `${formatMoney(amt, 'ل.ل')} (≈ $${Math.round((amt / usdRate) * 100) / 100})` : formatMoney(amt, jam.currency);
+        if (isDelivered) {
+          const txt = `تم تسليم كامل القبض: ${fmtWithUsd(pInfo.deliveredAmount)} ✓`;
+          const cls = 'inline-flex items-center gap-1.5 font-extrabold px-2.5 py-1 rounded-lg num-font mt-1 bg-emerald-100 text-emerald-800 border border-emerald-300/80';
+          if (topPayEl) { topPayEl.textContent = txt; topPayEl.className = `text-[11px] ${cls}`; }
+          if (recPayEl) { recPayEl.textContent = txt; recPayEl.className = `text-xs ${cls}`; }
+        } else if (isPartialPayout) {
+          const txt = `تم تسليمه: ${fmtWithUsd(pInfo.deliveredAmount)} • متبقي له: ${fmtWithUsd(pInfo.remaining)}`;
+          const cls = 'inline-flex items-center gap-1.5 font-extrabold px-2.5 py-1 rounded-lg num-font mt-1 bg-amber-100 text-amber-900 border border-amber-300';
+          if (topPayEl) { topPayEl.textContent = txt; topPayEl.className = `text-[11px] ${cls}`; }
+          if (recPayEl) { recPayEl.textContent = txt; recPayEl.className = `text-xs ${cls}`; }
+        } else {
+          if (topPayEl) topPayEl.className = 'hidden';
+          if (recPayEl) recPayEl.className = 'hidden';
+        }
+
         const payoutBtn = document.getElementById('btnTogglePayout');
         const payoutBtnText = document.getElementById('payoutBtnText');
         const readonlyBadge = document.getElementById('payoutReadonlyBadge');
@@ -1898,7 +1918,7 @@
         } else if (isPartialPayout) {
           payoutBtn.className = 'admin-only inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition shadow-sm w-full sm:w-auto bg-amber-500 hover:bg-amber-600 text-white';
           payoutBtnText.textContent = `تسليم جزئي: ${formatMoney(pInfo.deliveredAmount, jam.currency)} (متبقي ${formatMoney(pInfo.remaining, jam.currency)})`;
-          readonlyBadge.textContent = `تسليم جزئي (${formatMoney(pInfo.deliveredAmount, jam.currency)})`;
+          readonlyBadge.textContent = `تسليم جزئي: ${formatMoney(pInfo.deliveredAmount, jam.currency)} (متبقي ${formatMoney(pInfo.remaining, jam.currency)})`;
           readonlyBadge.className = state.memberViewMode ? 'text-xs font-bold px-3 py-1.5 rounded-full bg-amber-500 text-white' : 'hidden';
         } else {
           payoutBtn.className = 'admin-only inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition shadow-sm w-full sm:w-auto bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300';
