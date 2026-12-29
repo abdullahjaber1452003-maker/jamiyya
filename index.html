@@ -203,7 +203,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v5.9</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v6.0</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -298,6 +298,9 @@
     </section>
 
     <section id="publicCarouselSection" class="hidden space-y-2"><div class="flex items-center justify-between px-0.5"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><h2 class="text-xs sm:text-sm font-extrabold text-slate-800">جمعيات مقترحة للانضمام</h2></div><span id="publicCarouselCount" class="text-[11px] font-bold text-slate-400">-</span></div><div id="publicCarouselList" class="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory"></div></section>
+
+    <!-- Personal Member Card (Shown only when opened via personal ?m= link or matched phone) -->
+    <section id="personalMemberCard" class="hidden bg-white rounded-2xl border-2 border-amber-300/80 p-4 shadow-xs space-y-3 animate-fade"></section>
 
     <!-- Top-of-Page Recipient Collected USD Summary -->
     <section id="topCollectedUsdCard" class="bg-white rounded-2xl border border-emerald-200/80 p-3.5 sm:p-4 shadow-xs flex items-center justify-between gap-3">
@@ -535,6 +538,17 @@
                 <option value="€">يورو (€)</option>
               </select>
             </div>
+          </div>
+          <div class="sm:col-span-2 bg-slate-50/80 border border-slate-200/80 rounded-xl p-3 space-y-2">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <label for="editUsdRate" class="text-xs font-extrabold text-slate-800">سعر صرف الدولار (للتحويل من ل.ل)</label>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-quick-rate="89000" class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 text-slate-700 border border-slate-200 text-[11px] font-bold num-font transition">89,000</button>
+                <button type="button" data-quick-rate="90000" class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 text-slate-700 border border-slate-200 text-[11px] font-bold num-font transition">90,000</button>
+              </div>
+            </div>
+            <input id="editUsdRate" type="number" min="1000" max="5000000" step="100" value="90000" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl num-font focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <p class="text-[11px] text-slate-500">يُستخدم لحساب ما يعادل الدولار في الجمعيات المسجّلة بالليرة اللبنانية.</p>
           </div>
           <div class="sm:col-span-2 border-t border-slate-200/70 pt-3 mt-1 space-y-2.5"><label class="flex items-center gap-2 text-xs font-extrabold text-slate-800 cursor-pointer"><input id="editIsPublic" type="checkbox" class="rounded text-emerald-600 w-4 h-4"/><span>نشر كجمعية مقترحة للانضمام</span></label><div id="editPublicFields" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2"><input id="editOpenSeats" type="number" min="1" placeholder="المقاعد الشاغرة" class="px-3 py-2 text-xs border border-slate-200 rounded-xl num-font"/><input id="editOrganizerName" type="text" placeholder="اسم المسؤول" class="px-3 py-2 text-xs border border-slate-200 rounded-xl"/><input id="editOrganizerPhone" type="tel" dir="ltr" placeholder="واتساب (961...)" class="px-3 py-2 text-xs border border-slate-200 rounded-xl num-font text-left"/></div></div><div class="sm:col-span-2 flex justify-end">
             <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-xs transition">
@@ -1774,6 +1788,7 @@
         renderDashboard(jam, totalMonths, pot, collected);
         renderSchedule(jam, totalMonths, totalShares * jam.shareAmount);
         renderMembers(jam, totalMonths); renderBalanceAlert(jam, totalMonths);
+        renderPersonalMemberCard(jam, totalMonths);
         renderPublicCarousel();
 
         if (window.lucide) {
@@ -1884,7 +1899,7 @@
           if (topSubEl) topSubEl.textContent = `${formatMoney(collected, 'ل.ل')} من ${formatMoney(pot, 'ل.ل')} • بسعر ${usdRate.toLocaleString('en-US')}`;
         } else {
           if (recUsdEl) recUsdEl.textContent = `المتجمع لصاحب الدور: ${formatMoney(collected, jam.currency)} من ${formatMoney(pot, jam.currency)}`;
-          if (topMainEl) topMainEl.innerHTML = `${formatMoney(collected, jam.currency)} <span class="text-xs font-bold text-slate-400">من ${formatMoney(pot, jam.currency)}</span>`;
+          if (topMainEl) topMainEl.innerHTML = `${escapeHtml(formatMoney(collected, jam.currency))} <span class="text-xs font-bold text-slate-400">من ${escapeHtml(formatMoney(pot, jam.currency))}</span>`;
           if (topSubEl) topSubEl.textContent = `نسبة التحصيل: ${topPct}%`;
         }
 
@@ -2047,6 +2062,111 @@
         }
       }
 
+      function renderPersonalMemberCard(jam, totalMonths) {
+        const card = document.getElementById('personalMemberCard');
+        if (!card) return;
+        const shareId = state.viewerShareId || jam.viewerShareId;
+        const share = shareId ? jam.shares.find(s => s.id === shareId) : null;
+        if (!share) {
+          card.classList.add('hidden');
+          card.innerHTML = '';
+          return;
+        }
+
+        const usdRate = Number(jam.usdRate || 90000);
+        const fmtWithUsd = (amt) => jam.currency === 'ل.ل'
+          ? `${formatMoney(amt, 'ل.ل')} (≈ $${Math.round((amt / usdRate) * 100) / 100})`
+          : formatMoney(amt, jam.currency);
+
+        let totalPaid = 0;
+        let totalDue = 0;
+        const allLogs = [];
+        for (let m = 0; m < totalMonths; m++) {
+          const p = getPaymentInfo(jam, m, share);
+          totalPaid += p.paidAmount;
+          totalDue += p.due;
+          if (Array.isArray(p.logs) && p.logs.length > 0) {
+            p.logs.forEach(l => {
+              allLogs.push({ month: m + 1, date: l.date || '', amount: Number(l.amount || 0), note: l.note || '' });
+            });
+          } else if (p.paidAmount > 0 && p.status === 'paid') {
+            allLogs.push({ month: m + 1, date: getMonthLabel(jam.startMonth, m), amount: p.paidAmount, note: 'مدفوع بالكامل' });
+          }
+        }
+        totalPaid = Math.round(totalPaid * 100) / 100;
+        totalDue = Math.round(totalDue * 100) / 100;
+        const totalRem = Math.max(0, Math.round((totalDue - totalPaid) * 100) / 100);
+
+        const turnIdx = Number(share.turnIndex || 0);
+        const pInfoTurn = getPayoutInfo(jam, turnIdx);
+        const recsTurn = jam.shares.filter(x => Number(x.turnIndex) === turnIdx);
+        const sumRTurn = recsTurn.reduce((a, b) => a + Number(b.ratio || 1), 0) || 1;
+        const shareEntitled = Math.round(pInfoTurn.pot * (Number(share.ratio || 1) / sumRTurn) * 100) / 100;
+        const shareDelivered = Math.round(pInfoTurn.deliveredAmount * (Number(share.ratio || 1) / sumRTurn) * 100) / 100;
+        const sharePayoutRem = Math.max(0, Math.round((shareEntitled - shareDelivered) * 100) / 100);
+
+        let payoutHtml = '';
+        if (shareDelivered > 0) {
+          const bg = sharePayoutRem <= 0.01 ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-300 text-amber-950';
+          payoutHtml = `
+            <div class="rounded-xl border px-3 py-2.5 text-xs font-extrabold ${bg}">
+              سحبت من الجمعية: <span class="num-font">${escapeHtml(fmtWithUsd(shareDelivered))}</span>
+              • ${sharePayoutRem <= 0.01 ? 'تم استلام كامل دورك ✓' : `متبقي لك: <span class="num-font">${escapeHtml(fmtWithUsd(sharePayoutRem))}</span>`}
+            </div>
+          `;
+        } else if (turnIdx === jam.activeMonthIndex) {
+          payoutHtml = `
+            <div class="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-xs font-extrabold text-sky-900">
+              هذا شهر دورك! قيمة قبضك المتوقعة: <span class="num-font">${escapeHtml(fmtWithUsd(shareEntitled))}</span>
+            </div>
+          `;
+        }
+
+        const logsHtml = allLogs.length === 0
+          ? '<div class="text-xs text-slate-400 font-semibold text-center py-2">لا توجد دفعات مسجلة لك بعد.</div>'
+          : allLogs.slice(0, 20).map(l => `
+              <div class="flex items-center justify-between gap-2 text-xs bg-slate-50 border border-slate-200/70 rounded-xl px-3 py-2">
+                <div class="min-w-0">
+                  <span class="font-extrabold text-emerald-700 num-font">+${escapeHtml(formatMoney(l.amount, jam.currency))}</span>
+                  <span class="text-slate-500 mr-1.5">الشهر ${l.month}</span>
+                  ${l.note ? `<span class="text-slate-600 mr-1">• ${escapeHtml(l.note)}</span>` : ''}
+                </div>
+                <span class="text-[11px] text-slate-400 num-font shrink-0">${escapeHtml(l.date)}</span>
+              </div>
+            `).join('');
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="text-[11px] font-bold text-amber-600">حسابك الشخصي في الجمعية</div>
+              <h2 class="text-base font-extrabold text-slate-900">${escapeHtml(share.name)}</h2>
+              <div class="text-xs text-slate-500 mt-0.5">${Number(share.ratio) < 1 ? 'نصف سهم (0.5)' : 'سهم كامل'} • دورك: <strong>الشهر ${turnIdx + 1}</strong> (${escapeHtml(getMonthLabel(jam.startMonth, turnIdx))})</div>
+            </div>
+            <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 shrink-0">رابط خاص</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-slate-50 rounded-xl p-2 border border-slate-200/70">
+              <div class="text-[10px] text-slate-500 font-bold">مجموع المطلوب</div>
+              <div class="text-xs font-extrabold text-slate-900 num-font mt-0.5">${escapeHtml(formatMoney(totalDue, jam.currency))}</div>
+            </div>
+            <div class="bg-emerald-50 rounded-xl p-2 border border-emerald-200/70">
+              <div class="text-[10px] text-emerald-700 font-bold">المدفوع كلياً</div>
+              <div class="text-xs font-extrabold text-emerald-700 num-font mt-0.5">${escapeHtml(formatMoney(totalPaid, jam.currency))}</div>
+            </div>
+            <div class="bg-amber-50 rounded-xl p-2 border border-amber-200/70">
+              <div class="text-[10px] text-amber-800 font-bold">متبقي عليك</div>
+              <div class="text-xs font-extrabold text-amber-800 num-font mt-0.5">${escapeHtml(formatMoney(totalRem, jam.currency))}</div>
+            </div>
+          </div>
+          ${payoutHtml}
+          <details class="group">
+            <summary class="cursor-pointer text-xs font-extrabold text-slate-700 hover:text-emerald-700 select-none">سجل دفعاتك الكامل بالتواريخ (${allLogs.length})</summary>
+            <div class="space-y-1.5 mt-2 max-h-56 overflow-y-auto">${logsHtml}</div>
+          </details>
+        `;
+        card.classList.remove('hidden');
+      }
+
       function renderMembers(jam, totalMonths) {
         const cfg = parseStartConfig(jam.startMonth);
         const editNameEl = document.getElementById('editJamName');
@@ -2055,12 +2175,14 @@
         const editStartDateEl = document.getElementById('editStartDate');
         const editAmtEl = document.getElementById('editShareAmount');
         const editCurEl = document.getElementById('editCurrency');
+        const editUsdRateEl = document.getElementById('editUsdRate');
         if (editNameEl && document.activeElement !== editNameEl) editNameEl.value = jam.name || '';
         if (editModeEl && document.activeElement !== editModeEl) editModeEl.value = cfg.mode;
         if (editStartEl && document.activeElement !== editStartEl) editStartEl.value = cfg.startMonthStr;
         if (editStartDateEl && document.activeElement !== editStartDateEl) editStartDateEl.value = cfg.startDateStr;
         if (editAmtEl && document.activeElement !== editAmtEl) editAmtEl.value = jam.shareAmount || 10;
         if (editCurEl && document.activeElement !== editCurEl) editCurEl.value = jam.currency || '$';
+        if (editUsdRateEl && document.activeElement !== editUsdRateEl) editUsdRateEl.value = Number(jam.usdRate || 90000);
         toggleStartInputVisibility('edit',editModeEl?editModeEl.value:cfg.mode);const pk=document.getElementById('editIsPublic');if(pk){pk.checked=Boolean(jam.isPublic);document.getElementById('editPublicFields').classList.toggle('hidden',!pk.checked);document.getElementById('editOpenSeats').value=jam.openSeats||'';document.getElementById('editOrganizerName').value=jam.organizerName||'';document.getElementById('editOrganizerPhone').value=jam.organizerPhone||'';}
 
         const container = document.getElementById('membersList');
@@ -2084,6 +2206,10 @@
               </div>
               ${!state.memberViewMode ? `
                 <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" data-copy-member-token="${escapeHtml(s.id)}" class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold transition" title="نسخ رابط خاص لهذا المشترك">
+                    <i data-lucide="link" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">رابط خاص</span>
+                  </button>
                   <button type="button" data-edit-share="${escapeHtml(s.id)}" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition" title="تعديل">
                     <i data-lucide="pencil" class="w-4 h-4"></i>
                   </button>
@@ -2119,6 +2245,8 @@
       // EVENT LISTENERS
       document.getElementById('jamiyyaSelector').addEventListener('change', (e) => {
         state.activeJamiyyaId = e.target.value;
+        state.viewerShareId = null;
+        state.viewerMemberToken = null;
         const selectedJam = getActiveJamiyya();
         state.memberViewMode = Boolean(selectedJam && selectedJam.isMemberOnly);
         renderAll(false);
@@ -2328,7 +2456,7 @@
             <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200/70 rounded-xl px-3 py-2 text-xs">
               <div>
                 <span class="font-extrabold text-emerald-700 num-font">${formatMoney(item.amount, jam.currency)}</span>
-                <span class="text-slate-500 mr-1.5">${item.date || ''}</span>
+                <span class="text-slate-500 mr-1.5">${escapeHtml(item.date || '')}</span>
                 ${item.note ? `<div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(item.note)}</div>` : ''}
               </div>
               <button type="button" data-del-payout-log="${idx}" class="p-1 text-rose-500 hover:bg-rose-50 rounded-lg font-bold">✕</button>
@@ -2380,23 +2508,30 @@
           openPayoutModal();
         }
       });
+      let isSubmittingPayout = false;
       document.getElementById('formPayout').addEventListener('submit', (e) => {
         e.preventDefault();
+        if (isSubmittingPayout) return;
         if (!guardProWrite()) return;
-        const jam = getActiveJamiyya();
-        const mIdx = jam.activeMonthIndex;
-        const amt = Math.round((parseFloat(document.getElementById('payoutModalAmount').value) || 0) * 100) / 100;
-        if (amt <= 0) { showToast('يرجى إدخال مبلغ صحيح أكبر من 0', 'error'); return; }
-        const note = document.getElementById('payoutModalNote').value.trim();
-        const prev = getPayoutInfo(jam, mIdx);
-        const log = [...prev.log, { amount: amt, note, date: new Date().toISOString().slice(0, 10) }];
-        const newDel = Math.round((prev.deliveredAmount + amt) * 100) / 100;
-        jam.payouts[mIdx] = { deliveredAmount: newDel, log };
-        const isNowFull = prev.pot > 0 ? newDel >= prev.pot - 0.01 : newDel > 0;
-        pushJamNotification(jam, 'payout', isNowFull ? `تم استكمال تسليم قبض الشهر ${mIdx + 1} (${formatMoney(newDel, jam.currency)}) ✓` : `تسليم جزئي للقبض (الشهر ${mIdx + 1}): ${formatMoney(amt, jam.currency)} — إجمالي المسلّم ${formatMoney(newDel, jam.currency)}`, false);
-        showToast(isNowFull ? 'مبارك! تم تسليم كامل القبض ✓' : `تم تسجيل تسليم جزئي: ${formatMoney(amt, jam.currency)} ✓`);
-        closeModal('modalPayout');
-        renderAll(true);
+        isSubmittingPayout = true;
+        try {
+          const jam = getActiveJamiyya();
+          const mIdx = jam.activeMonthIndex;
+          const amt = Math.round((parseFloat(document.getElementById('payoutModalAmount').value) || 0) * 100) / 100;
+          if (amt <= 0) { showToast('يرجى إدخال مبلغ صحيح أكبر من 0', 'error'); return; }
+          const note = document.getElementById('payoutModalNote').value.trim();
+          const prev = getPayoutInfo(jam, mIdx);
+          const log = [...prev.log, { amount: amt, note, date: new Date().toISOString().slice(0, 10) }];
+          const newDel = Math.round((prev.deliveredAmount + amt) * 100) / 100;
+          jam.payouts[mIdx] = { deliveredAmount: newDel, log };
+          const isNowFull = prev.pot > 0 ? newDel >= prev.pot - 0.01 : newDel > 0;
+          pushJamNotification(jam, 'payout', isNowFull ? `تم استكمال تسليم قبض الشهر ${mIdx + 1} (${formatMoney(newDel, jam.currency)}) ✓` : `تسليم جزئي للقبض (الشهر ${mIdx + 1}): ${formatMoney(amt, jam.currency)} — إجمالي المسلّم ${formatMoney(newDel, jam.currency)}`, false);
+          showToast(isNowFull ? 'مبارك! تم تسليم كامل القبض ✓' : `تم تسجيل تسليم جزئي: ${formatMoney(amt, jam.currency)} ✓`);
+          closeModal('modalPayout');
+          renderAll(true);
+        } finally {
+          setTimeout(() => { isSubmittingPayout = false; }, 600);
+        }
       });
 
       document.querySelectorAll('.filter-btn').forEach(btn => {
@@ -2479,8 +2614,12 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
         if (window.lucide) lucide.createIcons();
       }
 
+      let isSubmittingPayment = false;
       function addPaymentRecord(shareId, amount, note) {
+        if (isSubmittingPayment) return;
         if (!guardProWrite()) return;
+        isSubmittingPayment = true;
+        try {
         const jam = getActiveJamiyya();
         const mIdx = jam.activeMonthIndex;
         const totalMonths = getTotalMonths(jam);
@@ -2548,6 +2687,9 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
         }
         renderAll(true);
         openPaymentModal(shareId);
+        } finally {
+          setTimeout(() => { isSubmittingPayment = false; }, 600);
+        }
       }
 
       document.getElementById('paymentsList').addEventListener('click', (e) => {
@@ -2758,6 +2900,8 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
           : (document.getElementById('editStartMonth').value || getCurrentYearMonth());
         const newAmt = parseFloat(document.getElementById('editShareAmount').value);
         const newCur = document.getElementById('editCurrency').value;
+        const newUsdRateRaw = parseInt(document.getElementById('editUsdRate').value, 10);
+        const newUsdRate = Number.isFinite(newUsdRateRaw) && newUsdRateRaw >= 1000 && newUsdRateRaw <= 5000000 ? newUsdRateRaw : 90000;
         if (!newName || !newStart || !newAmt || newAmt <= 0) {
           showToast('يرجى التأكد من صحة البيانات المدخلة');
           return;
@@ -2765,6 +2909,7 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
         jam.name = newName;
         jam.startMonth = newStart;
         jam.shareAmount = newAmt;
+        jam.usdRate = newUsdRate;
         jam.currency=newCur;jam.isPublic=document.getElementById('editIsPublic').checked;jam.openSeats=parseInt(document.getElementById('editOpenSeats').value,10)||0;jam.organizerName=document.getElementById('editOrganizerName').value.trim();jam.organizerPhone=document.getElementById('editOrganizerPhone').value.trim();setTimeout(loadPublicJamiyyas,1000);
         showToast('تم حفظ تعديلات الجمعية وتحديث جدول الدورات ✓');
         renderAll(true);
@@ -2902,9 +3047,27 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
       });
 
       document.getElementById('membersList').addEventListener('click', (e) => {
+        const copyBtn = e.target.closest('[data-copy-member-token]');
         const editBtn = e.target.closest('[data-edit-share]');
         const delBtn = e.target.closest('[data-delete-share]');
         const jam = getActiveJamiyya();
+
+        if (copyBtn) {
+          const share = jam.shares.find(s => s.id === copyBtn.dataset.copyMemberToken);
+          if (!share) return;
+          if (!share.memberToken) {
+            const arr = new Uint8Array(10);
+            (window.crypto || window.msCrypto).getRandomValues(arr);
+            share.memberToken = Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
+            syncActiveJamiyyaToCloud();
+          }
+          const baseUrl = window.location.origin && window.location.origin !== 'null'
+            ? `${window.location.origin}${window.location.pathname}`
+            : window.location.href.split('?')[0];
+          const link = `${baseUrl}?id=${encodeURIComponent(jam.id)}&m=${encodeURIComponent(share.memberToken)}`;
+          copyToClipboard(link, `تم نسخ الرابط الخاص بـ «${share.name}» ✓`);
+          return;
+        }
 
         if (editBtn) {
           const share = jam.shares.find(s => s.id === editBtn.dataset.editShare);
@@ -3335,15 +3498,23 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
         copyToClipboard(btn.dataset.copyCode, `تم نسخ الكود: ${btn.dataset.copyCode}`);
       });
 
-      // Online Mode: Load shared Jam'iyya from ?id=... URL param
+      document.querySelectorAll('[data-quick-rate]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const inp = document.getElementById('editUsdRate');
+          if (inp) inp.value = btn.dataset.quickRate;
+        });
+      });
+
+      // Online Mode: Load shared Jam'iyya from ?id=...&m=... URL params
       async function initApp() {
         const params = new URLSearchParams(window.location.search);
         const sharedId = params.get('id');
+        const memberToken = params.get('m') || '';
         if (isOnlineMode() && sharedId) {
           try {
             const savedPin = getSavedPins()[sharedId];
             let res;
-            if (savedPin) {
+            if (savedPin && !memberToken) {
               res = await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(sharedId)}/admin-auth`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -3351,7 +3522,8 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
               });
             }
             if (!res || !res.ok) {
-              res = await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(sharedId)}`);
+              const q = memberToken ? `?m=${encodeURIComponent(memberToken)}` : '';
+              res = await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(sharedId)}${q}`);
               state.memberViewMode = true;
             } else {
               state.memberViewMode = false;
@@ -3362,6 +3534,8 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
               if (exists >= 0) state.jamiyyas[exists] = data.jamiyya;
               else state.jamiyyas.unshift(data.jamiyya);
               state.activeJamiyyaId = data.jamiyya.id;
+              state.viewerMemberToken = memberToken || null;
+              state.viewerShareId = data.jamiyya.viewerShareId || null;
             }
           } catch (e) {
             showToast('تعذر تحميل الجمعية من السحابة');

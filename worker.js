@@ -1,24 +1,57 @@
 /**
- * جمعيتي — Cloudflare Worker + KV Backend (v4.1 — Unified Admin + Member Phone Sync)
+ * جمعيتي — Cloudflare Worker + KV Backend (v5.0 — Security Hardened + Member Tokens + Custom USD Rate)
  *
  * KV Binding required: JAMIYYA_KV
+ * Environment Variable / Secret required for Super Admin:
+ *   SUPER_ADMIN_PHONES = "79117048,96179117048,07917048"
+ * Optional Environment Variable:
+ *   ALLOWED_ORIGINS = "abdullahjaber1452003-maker.github.io"
  */
 
-const LIFETIME_PRO_PHONES = ['79117048', '96179117048', '079117048'];
 const TRIAL_DAYS = 30;
+const ALLOWED_CURRENCIES = ['$', 'ل.ل', '€', 'د.إ', 'ر.س'];
+const DEFAULT_USD_RATE = 90000;
+const PBKDF2_ITERATIONS = 100000;
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Pin, X-Owner-Phone, X-Owner-Pin',
-};
+function getCorsHeaders(request, env) {
+  const origin = (request && request.headers && request.headers.get('Origin')) || '';
+  let isAllowed = false;
+  if (origin) {
+    try {
+      const originUrl = new URL(origin);
+      const host = originUrl.hostname.toLowerCase();
+      const extraHosts = String((env && env.ALLOWED_ORIGINS) || '')
+        .split(',')
+        .map(s => s.trim().toLowerCase())
+        .filter(Boolean);
+      isAllowed =
+        (originUrl.protocol === 'https:' && host === 'abdullahjaber1452003-maker.github.io') ||
+        (originUrl.protocol === 'http:' && (host === 'localhost' || host === '127.0.0.1')) ||
+        extraHosts.includes(host);
+    } catch (e) {
+      isAllowed = false;
+    }
+  }
 
-function jsonResponse(data, status = 200) {
+  const headers = {
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Pin, X-Owner-Phone, X-Owner-Pin',
+    'Vary': 'Origin',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+  };
+  if (isAllowed && origin) {
+    headers['Access-Control-Allow-Origin'] = origin;
+  }
+  return headers;
+}
+
+function jsonResponse(request, env, data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      ...CORS_HEADERS,
+      ...getCorsHeaders(request, env),
     },
   });
 }
@@ -34,17 +67,53 @@ function phoneLookupKey(phone) {
   return digits.length > 8 ? digits.slice(-8) : digits;
 }
 
-function isSuperAdminPhone(phone) {
-  const norm = normalizePhone(phone);
-  const key = phoneLookupKey(phone);
-  return LIFETIME_PRO_PHONES.includes(norm) || LIFETIME_PRO_PHONES.some(p => phoneLookupKey(p) === key);
+function getSuperAdminPhones(env) {
+  const raw = String((env && env.SUPER_ADMIN_PHONES) || '');
+  return raw
+    .split(',')
+    .map(p => normalizePhone(p))
+    .filter(Boolean);
 }
 
-function getSubscriptionStatus(owner) {
+function isSuperAdminPhone(phone, env) {
+  const list = getSuperAdminPhones(env);
+  if (list.length === 0) return false;
+  const norm = normalizePhone(phone);
+  const key = phoneLookupKey(phone);
+  if (!norm && !key) return false;
+  return list.includes(norm) || (key && list.some(p => phoneLookupKey(p) === key));
+}
+
+function getClientIp(request) {
+  return request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'unknown';
+}
+
+// KV-backed simple rate limiting
+async function checkRateLimit(env, action, identifier, limit, windowSec) {
+  try {
+    const cleanId = String(identifier || 'anon').replace(/[^a-zA-Z0-9._:-]/g, '').slice(0, 64);
+    const key = `rl:${action}:${cleanId}`;
+    const raw = await env.JAMIYYA_KV.get(key);
+    const now = Date.now();
+    let entry = raw ? JSON.parse(raw) : null;
+    if (!entry || now > entry.resetAt) {
+      entry = { count: 1, resetAt: now + windowSec * 1000 };
+    } else {
+      entry.count += 1;
+    }
+    const ttl = Math.max(60, Math.ceil((entry.resetAt - now) / 1000));
+    await env.JAMIYYA_KV.put(key, JSON.stringify(entry), { expirationTtl: ttl });
+    return { allowed: entry.count <= limit, retryAfter: ttl };
+  } catch (e) {
+    return { allowed: true, retryAfter: 0 };
+  }
+}
+
+function getSubscriptionStatus(owner, env) {
   if (!owner) {
     return { plan: 'guest', isPro: true, isSuperAdmin: false, daysLeft: TRIAL_DAYS, expiresAt: null };
   }
-  const superAdmin = isSuperAdminPhone(owner.phone);
+  const superAdmin = isSuperAdminPhone(owner.phone, env);
   if (superAdmin || owner.lifetimePro) {
     return {
       plan: 'lifetime_pro',
@@ -86,12 +155,68 @@ function getSubscriptionStatus(owner) {
   };
 }
 
-async function hashPin(phone, pin) {
-  const data = new TextEncoder().encode(`jamiyya_v2:${phone}:${pin}`);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  return Array.from(new Uint8Array(hashBuffer))
+function bytesToHex(bytes) {
+  return Array.from(new Uint8Array(bytes))
     .map(b => b.toString(16).padStart(2, '0'))
     .join('');
+}
+
+function hexToBytes(hex) {
+  const clean = String(hex || '');
+  const out = new Uint8Array(Math.floor(clean.length / 2));
+  for (let i = 0; i < out.length; i++) {
+    out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+function timingSafeEqualStr(a, b) {
+  const sa = String(a || '');
+  const sb = String(b || '');
+  if (sa.length !== sb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < sa.length; i++) {
+    diff |= sa.charCodeAt(i) ^ sb.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+async function legacyHashPin(salt, pin) {
+  const data = new TextEncoder().encode(`jamiyya_v2:${salt}:${pin}`);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  return bytesToHex(hashBuffer);
+}
+
+async function hashPinPbkdf2(pin, saltBytes) {
+  const salt = saltBytes || crypto.getRandomValues(new Uint8Array(16));
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(String(pin || '')),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const derived = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
+    keyMaterial,
+    256
+  );
+  return `pbkdf2:${bytesToHex(salt)}:${bytesToHex(derived)}`;
+}
+
+async function verifyStoredPinHash(storedHash, legacySalt, pin) {
+  if (!storedHash || !pin) return { ok: false, needsUpgrade: false };
+  if (String(storedHash).startsWith('pbkdf2:')) {
+    const parts = String(storedHash).split(':');
+    if (parts.length !== 3) return { ok: false, needsUpgrade: false };
+    const saltBytes = hexToBytes(parts[1]);
+    const computed = await hashPinPbkdf2(pin, saltBytes);
+    return { ok: timingSafeEqualStr(computed, storedHash), needsUpgrade: false };
+  }
+  // Legacy SHA-256 fallback
+  const computedLegacy = await legacyHashPin(legacySalt, pin);
+  const ok = timingSafeEqualStr(computedLegacy, storedHash);
+  return { ok, needsUpgrade: ok };
 }
 
 function generateId() {
@@ -105,6 +230,38 @@ function generateId() {
   return out;
 }
 
+function generateMemberToken() {
+  const bytes = new Uint8Array(10);
+  crypto.getRandomValues(bytes);
+  return bytesToHex(bytes);
+}
+
+function ensureShareTokens(newShares, oldShares) {
+  const oldById = new Map((oldShares || []).map(s => [s.id, s]));
+  return (Array.isArray(newShares) ? newShares : []).slice(0, 100).map(s => {
+    const prev = oldById.get(s.id);
+    const token =
+      (s.memberToken && String(s.memberToken).trim()) ||
+      (prev && prev.memberToken) ||
+      generateMemberToken();
+    return {
+      ...s,
+      memberToken: token,
+    };
+  });
+}
+
+function sanitizeUsdRate(val, fallback = DEFAULT_USD_RATE) {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num < 1000 || num > 5000000) return fallback;
+  return Math.round(num);
+}
+
+function sanitizeCurrency(val, fallback = '$') {
+  const cur = String(val || '').trim();
+  return ALLOWED_CURRENCIES.includes(cur) ? cur : fallback;
+}
+
 function generateActivationCode() {
   const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const bytes = new Uint8Array(8);
@@ -116,21 +273,38 @@ function generateActivationCode() {
   return `JAM-${p1}-${p2}`;
 }
 
-function sanitizeForMember(jam) {
-  return {
-    id: jam.id,
-    name: jam.name,
-    shareAmount: jam.shareAmount,
-    currency: jam.currency,
-    startMonth: jam.startMonth,
-    activeMonthIndex: jam.activeMonthIndex || 0,
-    shares: (jam.shares || []).map(s => ({
+function sanitizeForMember(jam, viewerToken) {
+  const vt = String(viewerToken || '').trim();
+  let viewerShareId = null;
+  let viewerShareName = null;
+
+  const cleanShares = (jam.shares || []).map(s => {
+    if (vt && s.memberToken && timingSafeEqualStr(vt, s.memberToken)) {
+      viewerShareId = s.id;
+      viewerShareName = s.name;
+    }
+    return {
       id: s.id,
       name: s.name,
       ratio: s.ratio,
       turnIndex: s.turnIndex,
       payPlan: s.payPlan || 'monthly',
-    })),
+    };
+  });
+
+  return {
+    id: jam.id,
+    name: jam.name,
+    shareAmount: jam.shareAmount,
+    currency: jam.currency,
+    usdRate: sanitizeUsdRate(jam.usdRate, DEFAULT_USD_RATE),
+    startMonth: jam.startMonth,
+    activeMonthIndex: jam.activeMonthIndex || 0,
+    isPublic: Boolean(jam.isPublic),
+    openSeats: Number(jam.openSeats || 0),
+    organizerName: jam.organizerName || '',
+    organizerPhone: jam.organizerPhone || '',
+    shares: cleanShares,
     payments: jam.payments || {},
     payouts: jam.payouts || {},
     notifications: (jam.notifications || []).slice(0, 30),
@@ -145,12 +319,51 @@ function sanitizeForMember(jam) {
     })),
     updatedAt: jam.updatedAt || null,
     isMemberOnly: true,
+    viewerShareId,
+    viewerShareName,
   };
 }
 
 function stripSecrets(jam) {
-  const { adminPin, ...clean } = jam;
-  return { ...clean, isMemberOnly: false };
+  const { adminPin, adminPinHash, ...clean } = jam;
+  return {
+    ...clean,
+    usdRate: sanitizeUsdRate(clean.usdRate, DEFAULT_USD_RATE),
+    isMemberOnly: false,
+  };
+}
+
+// Keep a lightweight public directory index in KV
+async function syncPublicJamiyyaIndex(env, jam) {
+  try {
+    const raw = await env.JAMIYYA_KV.get('public_jamiyyas_idx');
+    const list = raw ? JSON.parse(raw) : [];
+    const filtered = list.filter(item => item.id !== jam.id);
+    if (jam.isPublic && Number(jam.openSeats || 0) > 0) {
+      const totalShares = (jam.shares || []).reduce((a, s) => a + Number(s.ratio || 1), 0);
+      filtered.unshift({
+        id: jam.id,
+        name: jam.name,
+        shareAmount: jam.shareAmount,
+        currency: jam.currency,
+        pot: Math.round(totalShares * Number(jam.shareAmount || 0) * 100) / 100,
+        openSeats: Number(jam.openSeats || 0),
+        organizerName: jam.organizerName || '',
+        organizerPhone: jam.organizerPhone || '',
+        updatedAt: jam.updatedAt || new Date().toISOString(),
+      });
+    }
+    await env.JAMIYYA_KV.put('public_jamiyyas_idx', JSON.stringify(filtered.slice(0, 40)));
+  } catch (e) {}
+}
+
+async function removeFromPublicIndex(env, jamId) {
+  try {
+    const raw = await env.JAMIYYA_KV.get('public_jamiyyas_idx');
+    if (!raw) return;
+    const list = JSON.parse(raw).filter(item => item.id !== jamId);
+    await env.JAMIYYA_KV.put('public_jamiyyas_idx', JSON.stringify(list));
+  } catch (e) {}
 }
 
 // Automatically index every member phone in a Jam'iyya so they can see all their joined Jam'iyyas
@@ -189,7 +402,9 @@ async function fetchJoinedJamiyyasForPhone(env, phone, excludeIds) {
     if (excludeSet.has(jId)) continue;
     const rawJam = await env.JAMIYYA_KV.get(`jam:${jId}`);
     if (rawJam) {
-      joined.push(sanitizeForMember(JSON.parse(rawJam)));
+      const parsed = JSON.parse(rawJam);
+      const matchedShare = (parsed.shares || []).find(s => phoneLookupKey(s.phone) === key);
+      joined.push(sanitizeForMember(parsed, matchedShare ? matchedShare.memberToken : ''));
     }
   }
   return joined;
@@ -202,27 +417,48 @@ async function verifyOwnerHeaders(request, env) {
   const raw = await env.JAMIYYA_KV.get(`owner:${phone}`);
   if (!raw) return null;
   const owner = JSON.parse(raw);
-  const hashed = await hashPin(phone, pin);
-  if (hashed !== owner.pinHash) return null;
+  const check = await verifyStoredPinHash(owner.pinHash, phone, pin);
+  if (!check.ok) return null;
+  if (check.needsUpgrade) {
+    owner.pinHash = await hashPinPbkdf2(pin);
+    await env.JAMIYYA_KV.put(`owner:${phone}`, JSON.stringify(owner));
+  }
   return owner;
+}
+
+async function verifyRecordAdminPin(env, record, pin) {
+  const cleanPin = String(pin || '').trim();
+  if (!cleanPin) return false;
+  if (record.adminPinHash) {
+    const check = await verifyStoredPinHash(record.adminPinHash, record.id, cleanPin);
+    return check.ok;
+  }
+  if (record.adminPin && timingSafeEqualStr(cleanPin, record.adminPin)) {
+    // Auto-upgrade plaintext adminPin to PBKDF2 hash
+    record.adminPinHash = await hashPinPbkdf2(cleanPin);
+    delete record.adminPin;
+    await env.JAMIYYA_KV.put(`jam:${record.id}`, JSON.stringify(record));
+    return true;
+  }
+  return false;
 }
 
 async function authorizeAdminAndCheckPlan(request, env, record) {
   const owner = await verifyOwnerHeaders(request, env);
   if (owner && (owner.phone === record.ownerPhone || (owner.jamiyyaIds || []).includes(record.id))) {
-    const sub = getSubscriptionStatus(owner);
+    const sub = getSubscriptionStatus(owner, env);
     if (!sub.isPro) {
       return { ok: false, status: 402, error: 'انتهت الفترة التجريبية أو الاشتراك. يرجى تجديد باقة Pro ($3/شهر) للمتابعة.', code: 'SUBSCRIPTION_EXPIRED' };
     }
     return { ok: true, owner };
   }
   const headerPin = String(request.headers.get('X-Admin-Pin') || '').trim();
-  if (headerPin && record.adminPin && headerPin === record.adminPin) {
+  if (headerPin && await verifyRecordAdminPin(env, record, headerPin)) {
     if (record.ownerPhone) {
       const rawOwner = await env.JAMIYYA_KV.get(`owner:${record.ownerPhone}`);
       if (rawOwner) {
         const recOwner = JSON.parse(rawOwner);
-        if (!getSubscriptionStatus(recOwner).isPro) {
+        if (!getSubscriptionStatus(recOwner, env).isPro) {
           return { ok: false, status: 402, error: 'انتهت الفترة التجريبية أو الاشتراك. يرجى تجديد باقة Pro ($3/شهر) للمتابعة.', code: 'SUBSCRIPTION_EXPIRED' };
         }
       }
@@ -235,37 +471,49 @@ async function authorizeAdminAndCheckPlan(request, env, record) {
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: CORS_HEADERS });
+      return new Response(null, { status: 204, headers: getCorsHeaders(request, env) });
     }
 
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '');
 
     if (!env.JAMIYYA_KV) {
-      return jsonResponse({ error: 'KV binding JAMIYYA_KV is not configured.' }, 500);
+      return jsonResponse(request, env, { error: 'KV binding JAMIYYA_KV is not configured.' }, 500);
     }
 
     try {
-      // 1. Register Account (POST /api/auth/register) — Works for both Admins & Members
+      // 0. Public Suggested Jam'iyyas Carousel (GET /api/public-jamiyyas)
+      if (path === '/api/public-jamiyyas' && request.method === 'GET') {
+        const raw = await env.JAMIYYA_KV.get('public_jamiyyas_idx');
+        const list = raw ? JSON.parse(raw) : [];
+        return jsonResponse(request, env, { jamiyyas: list });
+      }
+
+      // 1. Register Account (POST /api/auth/register)
       if (path === '/api/auth/register' && request.method === 'POST') {
+        const rl = await checkRateLimit(env, 'register', getClientIp(request), 10, 300);
+        if (!rl.allowed) {
+          return jsonResponse(request, env, { error: 'محاولات كثيرة. يرجى الانتظار قليلاً والمحاولة مجدداً.' }, 429);
+        }
+
         const body = await request.json();
         const phone = normalizePhone(body.phone);
         const pin = String(body.pin || '').trim();
-        const name = String(body.name || '').trim() || 'مستخدم جمعيتي';
+        const name = String(body.name || '').trim().slice(0, 60) || 'مستخدم جمعيتي';
 
-        if (phone.length < 6) {
-          return jsonResponse({ error: 'يرجى إدخال رقم هاتف صحيح (6 أرقام على الأقل).' }, 400);
+        if (phone.length < 6 || phone.length > 15) {
+          return jsonResponse(request, env, { error: 'يرجى إدخال رقم هاتف صحيح.' }, 400);
         }
-        if (pin.length < 4) {
-          return jsonResponse({ error: 'الرمز السري يجب أن يكون 4 أرقام أو أحرف على الأقل.' }, 400);
+        if (pin.length < 4 || pin.length > 32) {
+          return jsonResponse(request, env, { error: 'الرمز السري يجب أن يكون 4 أرقام أو أحرف على الأقل.' }, 400);
         }
 
         const existing = await env.JAMIYYA_KV.get(`owner:${phone}`);
         if (existing) {
-          return jsonResponse({ error: 'هذا الرقم مسجل مسبقاً — اختر «تسجيل الدخول».' }, 409);
+          return jsonResponse(request, env, { error: 'هذا الرقم مسجل مسبقاً — اختر «تسجيل الدخول».' }, 409);
         }
 
-        const pinHash = await hashPin(phone, pin);
+        const pinHash = await hashPinPbkdf2(pin);
         const now = new Date();
         const trialEndsAt = new Date(now.getTime() + TRIAL_DAYS * 86400000).toISOString();
         const ownerRecord = {
@@ -273,7 +521,7 @@ export default {
           name,
           pinHash,
           jamiyyaIds: [],
-          lifetimePro: isSuperAdminPhone(phone),
+          lifetimePro: isSuperAdminPhone(phone, env),
           trialEndsAt,
           proUntil: null,
           createdAt: now.toISOString(),
@@ -281,33 +529,41 @@ export default {
 
         await env.JAMIYYA_KV.put(`owner:${phone}`, JSON.stringify(ownerRecord));
         const joinedJamiyyas = await fetchJoinedJamiyyasForPhone(env, phone, []);
-        return jsonResponse({
+        return jsonResponse(request, env, {
           owner: { phone, name },
-          subscription: getSubscriptionStatus(ownerRecord),
+          subscription: getSubscriptionStatus(ownerRecord, env),
           jamiyyas: [],
           joinedJamiyyas,
         }, 201);
       }
 
-      // 2. Login Account (POST /api/auth/login) — Returns Managed + Joined Jam'iyyas
+      // 2. Login Account (POST /api/auth/login)
       if (path === '/api/auth/login' && request.method === 'POST') {
         const body = await request.json();
         const phone = normalizePhone(body.phone);
         const pin = String(body.pin || '').trim();
 
+        const rl = await checkRateLimit(env, 'login', `${getClientIp(request)}:${phone}`, 12, 300);
+        if (!rl.allowed) {
+          return jsonResponse(request, env, { error: 'تم تجاوز عدد المحاولات المسموحة. يرجى الانتظار 5 دقائق.' }, 429);
+        }
+
         if (phone.length < 6 || !pin) {
-          return jsonResponse({ error: 'يرجى إدخال رقم الهاتف والرمز السري.' }, 400);
+          return jsonResponse(request, env, { error: 'يرجى إدخال رقم الهاتف والرمز السري.' }, 400);
         }
 
         const rawOwner = await env.JAMIYYA_KV.get(`owner:${phone}`);
         if (!rawOwner) {
-          return jsonResponse({ error: 'لا يوجد حساب بهذا الرقم — أنشئ حساباً جديداً أولاً.' }, 404);
+          return jsonResponse(request, env, { error: 'لا يوجد حساب بهذا الرقم — أنشئ حساباً جديداً أولاً.' }, 404);
         }
 
         const owner = JSON.parse(rawOwner);
-        const hashed = await hashPin(phone, pin);
-        if (hashed !== owner.pinHash) {
-          return jsonResponse({ error: 'الرمز السري غير صحيح.' }, 403);
+        const check = await verifyStoredPinHash(owner.pinHash, phone, pin);
+        if (!check.ok) {
+          return jsonResponse(request, env, { error: 'الرمز السري غير صحيح.' }, 403);
+        }
+        if (check.needsUpgrade) {
+          owner.pinHash = await hashPinPbkdf2(pin);
         }
 
         const jamiyyas = [];
@@ -315,21 +571,28 @@ export default {
         for (const jId of (owner.jamiyyaIds || [])) {
           const rawJam = await env.JAMIYYA_KV.get(`jam:${jId}`);
           if (rawJam) {
-            jamiyyas.push(stripSecrets(JSON.parse(rawJam)));
+            const parsedJam = JSON.parse(rawJam);
+            const ensured = ensureShareTokens(parsedJam.shares, parsedJam.shares);
+            const changed = ensured.some((s, idx) => !parsedJam.shares[idx] || !parsedJam.shares[idx].memberToken);
+            if (changed) {
+              parsedJam.shares = ensured;
+              await env.JAMIYYA_KV.put(`jam:${jId}`, JSON.stringify(parsedJam));
+            }
+            jamiyyas.push(stripSecrets(parsedJam));
             validIds.push(jId);
           }
         }
 
-        if (validIds.length !== (owner.jamiyyaIds || []).length) {
+        if (validIds.length !== (owner.jamiyyaIds || []).length || check.needsUpgrade) {
           owner.jamiyyaIds = validIds;
           await env.JAMIYYA_KV.put(`owner:${phone}`, JSON.stringify(owner));
         }
 
         const joinedJamiyyas = await fetchJoinedJamiyyasForPhone(env, phone, validIds);
 
-        return jsonResponse({
+        return jsonResponse(request, env, {
           owner: { phone: owner.phone, name: owner.name },
-          subscription: getSubscriptionStatus(owner),
+          subscription: getSubscriptionStatus(owner, env),
           jamiyyas,
           joinedJamiyyas,
         });
@@ -339,21 +602,25 @@ export default {
       if (path === '/api/auth/redeem-code' && request.method === 'POST') {
         const owner = await verifyOwnerHeaders(request, env);
         if (!owner) {
-          return jsonResponse({ error: 'يرجى تسجيل الدخول بحسابك أولاً لتفعيل الكود.' }, 401);
+          return jsonResponse(request, env, { error: 'يرجى تسجيل الدخول بحسابك أولاً لتفعيل الكود.' }, 401);
+        }
+        const rl = await checkRateLimit(env, 'redeem', owner.phone, 8, 300);
+        if (!rl.allowed) {
+          return jsonResponse(request, env, { error: 'محاولات كثيرة. يرجى الانتظار قليلاً.' }, 429);
         }
         const body = await request.json();
         const code = String(body.code || '').trim().toUpperCase();
         if (!code) {
-          return jsonResponse({ error: 'يرجى إدخال كود التفعيل.' }, 400);
+          return jsonResponse(request, env, { error: 'يرجى إدخال كود التفعيل.' }, 400);
         }
 
         const rawCode = await env.JAMIYYA_KV.get(`code:${code}`);
         if (!rawCode) {
-          return jsonResponse({ error: 'كود التفعيل غير صحيح.' }, 404);
+          return jsonResponse(request, env, { error: 'كود التفعيل غير صحيح.' }, 404);
         }
         const codeObj = JSON.parse(rawCode);
         if (codeObj.used) {
-          return jsonResponse({ error: 'هذا الكود مستخدم مسبقاً.' }, 409);
+          return jsonResponse(request, env, { error: 'هذا الكود مستخدم مسبقاً.' }, 409);
         }
 
         const days = Number(codeObj.days) || 30;
@@ -379,17 +646,17 @@ export default {
           await env.JAMIYYA_KV.put('superadmin:codes_log', JSON.stringify(log));
         }
 
-        return jsonResponse({
+        return jsonResponse(request, env, {
           message: `تم تفعيل باقة Pro بنجاح لمدة ${days} يوماً!`,
-          subscription: getSubscriptionStatus(owner),
+          subscription: getSubscriptionStatus(owner, env),
         });
       }
 
       // 4. Super Admin: Generate Activation Code
       if (path === '/api/superadmin/generate-code' && request.method === 'POST') {
         const owner = await verifyOwnerHeaders(request, env);
-        if (!owner || !isSuperAdminPhone(owner.phone)) {
-          return jsonResponse({ error: 'صلاحية خاصة بصاحب التطبيق فقط.' }, 403);
+        if (!owner || !isSuperAdminPhone(owner.phone, env)) {
+          return jsonResponse(request, env, { error: 'صلاحية خاصة بصاحب التطبيق فقط.' }, 403);
         }
         const body = await request.json().catch(() => ({}));
         const days = Math.max(1, Math.min(3650, Number(body.days) || 30));
@@ -411,48 +678,61 @@ export default {
         const updatedLog = [record, ...log].slice(0, 40);
         await env.JAMIYYA_KV.put('superadmin:codes_log', JSON.stringify(updatedLog));
 
-        return jsonResponse({ code, days, recentCodes: updatedLog }, 201);
+        return jsonResponse(request, env, { code, days, recentCodes: updatedLog }, 201);
       }
 
       // 5. Super Admin: List Recent Codes
       if (path === '/api/superadmin/codes' && request.method === 'GET') {
         const owner = await verifyOwnerHeaders(request, env);
-        if (!owner || !isSuperAdminPhone(owner.phone)) {
-          return jsonResponse({ error: 'صلاحية خاصة بصاحب التطبيق فقط.' }, 403);
+        if (!owner || !isSuperAdminPhone(owner.phone, env)) {
+          return jsonResponse(request, env, { error: 'صلاحية خاصة بصاحب التطبيق فقط.' }, 403);
         }
         const rawLog = await env.JAMIYYA_KV.get('superadmin:codes_log');
-        return jsonResponse({ recentCodes: rawLog ? JSON.parse(rawLog) : [] });
+        return jsonResponse(request, env, { recentCodes: rawLog ? JSON.parse(rawLog) : [] });
       }
 
       // 6. Create new Jam'iyya
       if (path === '/api/jamiyya' && request.method === 'POST') {
         const body = await request.json();
         const owner = await verifyOwnerHeaders(request, env);
-        if (owner && !getSubscriptionStatus(owner).isPro) {
-          return jsonResponse({
+        if (owner && !getSubscriptionStatus(owner, env).isPro) {
+          return jsonResponse(request, env, {
             error: 'انتهت الفترة التجريبية أو الاشتراك. يرجى تجديد باقة Pro ($3/شهر) لإنشاء جمعية جديدة.',
             code: 'SUBSCRIPTION_EXPIRED',
           }, 402);
         }
         const pin = String(body.adminPin || request.headers.get('X-Owner-Pin') || '').trim();
         if (!owner && pin.length < 4) {
-          return jsonResponse({ error: 'رمز المدير يجب أن يكون 4 أرقام أو أحرف على الأقل.' }, 400);
+          return jsonResponse(request, env, { error: 'رمز المدير يجب أن يكون 4 أرقام أو أحرف على الأقل.' }, 400);
+        }
+
+        const shareAmount = Number(body.shareAmount);
+        if (!Number.isFinite(shareAmount) || shareAmount <= 0) {
+          return jsonResponse(request, env, { error: 'قيمة السهم غير صالحة.' }, 400);
         }
 
         const id = generateId();
+        const shares = ensureShareTokens(body.shares, []);
+        const adminPinHash = pin.length >= 4 ? await hashPinPbkdf2(pin) : null;
+
         const record = {
           id,
-          name: String(body.name || 'جمعية جديدة').trim(),
-          shareAmount: Number(body.shareAmount) || 10,
-          currency: String(body.currency || '$'),
-          startMonth: String(body.startMonth || '2026-12'),
+          name: String(body.name || 'جمعية جديدة').trim().slice(0, 80),
+          shareAmount,
+          currency: sanitizeCurrency(body.currency, '$'),
+          usdRate: sanitizeUsdRate(body.usdRate, DEFAULT_USD_RATE),
+          startMonth: String(body.startMonth || '2026-12').slice(0, 20),
           activeMonthIndex: 0,
-          shares: Array.isArray(body.shares) ? body.shares : [],
+          isPublic: Boolean(body.isPublic),
+          openSeats: Math.max(0, Math.min(100, Number(body.openSeats) || 0)),
+          organizerName: String(body.organizerName || '').trim().slice(0, 60),
+          organizerPhone: normalizePhone(body.organizerPhone).slice(0, 15),
+          shares,
           payments: body.payments || {},
           payouts: body.payouts || {},
           notifications: [],
           swapRequests: [],
-          adminPin: pin || '0000',
+          adminPinHash,
           ownerPhone: owner ? owner.phone : null,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -460,48 +740,67 @@ export default {
 
         await env.JAMIYYA_KV.put(`jam:${id}`, JSON.stringify(record));
         await syncMemberPhoneIndex(env, id, [], record.shares);
+        await syncPublicJamiyyaIndex(env, record);
 
         if (owner) {
           owner.jamiyyaIds = [id, ...(owner.jamiyyaIds || []).filter(x => x !== id)];
           await env.JAMIYYA_KV.put(`owner:${owner.phone}`, JSON.stringify(owner));
         }
 
-        return jsonResponse({ id, jamiyya: stripSecrets(record) }, 201);
+        return jsonResponse(request, env, { id, jamiyya: stripSecrets(record) }, 201);
       }
 
       // Match /api/jamiyya/:id and sub-routes
       const match = path.match(/^\/api\/jamiyya\/([a-zA-Z0-9_-]+)(?:\/([a-z-]+))?$/);
       if (!match) {
-        return jsonResponse({ error: 'Not Found' }, 404);
+        return jsonResponse(request, env, { error: 'Not Found' }, 404);
       }
 
       const jamId = match[1];
       const subAction = match[2] || '';
       const raw = await env.JAMIYYA_KV.get(`jam:${jamId}`);
       if (!raw) {
-        return jsonResponse({ error: 'الجمعية غير موجودة أو تم حذفها.' }, 404);
+        return jsonResponse(request, env, { error: 'الجمعية غير موجودة أو تم حذفها.' }, 404);
       }
       const record = JSON.parse(raw);
 
-      // 7. Public Member View (GET /api/jamiyya/:id)
+      // 7. Public / Personal Member View (GET /api/jamiyya/:id?m=<memberToken>)
       if (!subAction && request.method === 'GET') {
-        return jsonResponse({ jamiyya: sanitizeForMember(record) });
+        const viewerToken = url.searchParams.get('m') || '';
+        return jsonResponse(request, env, { jamiyya: sanitizeForMember(record, viewerToken) });
       }
 
       // 8. Admin Auth for single Jam'iyya
       if (subAction === 'admin-auth' && request.method === 'POST') {
+        const rl = await checkRateLimit(env, 'admin-auth', `${getClientIp(request)}:${jamId}`, 12, 300);
+        if (!rl.allowed) {
+          return jsonResponse(request, env, { error: 'محاولات كثيرة. يرجى الانتظار 5 دقائق.' }, 429);
+        }
+
         const body = await request.json();
         const pin = String(body.adminPin || '').trim();
         const owner = await verifyOwnerHeaders(request, env);
         const ownerOk = owner && (owner.phone === record.ownerPhone || (owner.jamiyyaIds || []).includes(record.id));
-        if (!ownerOk && (!pin || pin !== record.adminPin)) {
-          return jsonResponse({ error: 'رمز المدير غير صحيح.' }, 403);
+        const pinOk = !ownerOk && pin && await verifyRecordAdminPin(env, record, pin);
+        if (!ownerOk && !pinOk) {
+          return jsonResponse(request, env, { error: 'رمز المدير غير صحيح.' }, 403);
         }
-        return jsonResponse({ jamiyya: stripSecrets(record) });
+        const ensured = ensureShareTokens(record.shares, record.shares);
+        const changed = ensured.some((s, idx) => !record.shares[idx] || !record.shares[idx].memberToken);
+        if (changed) {
+          record.shares = ensured;
+          await env.JAMIYYA_KV.put(`jam:${jamId}`, JSON.stringify(record));
+        }
+        return jsonResponse(request, env, { jamiyya: stripSecrets(record) });
       }
 
       // 9. Member Submit Swap Request
       if (subAction === 'swap-request' && request.method === 'POST') {
+        const rl = await checkRateLimit(env, 'swap', `${getClientIp(request)}:${jamId}`, 10, 300);
+        if (!rl.allowed) {
+          return jsonResponse(request, env, { error: 'تم إرسال عدة طلبات مؤخراً. يرجى الانتظار قليلاً.' }, 429);
+        }
+
         const body = await request.json();
         const shareId = String(body.shareId || '').trim();
         const toMonth = Number(body.toMonth);
@@ -509,10 +808,10 @@ export default {
 
         const share = (record.shares || []).find(s => s.id === shareId);
         if (!share) {
-          return jsonResponse({ error: 'لم يتم العثور على السهم المحدد.' }, 400);
+          return jsonResponse(request, env, { error: 'لم يتم العثور على السهم المحدد.' }, 400);
         }
         if (Number.isNaN(toMonth) || toMonth < 0 || toMonth === Number(share.turnIndex)) {
-          return jsonResponse({ error: 'يرجى اختيار شهر مختلف عن دورك الحالي.' }, 400);
+          return jsonResponse(request, env, { error: 'يرجى اختيار شهر مختلف عن دورك الحالي.' }, 400);
         }
 
         const newReq = {
@@ -537,57 +836,74 @@ export default {
         record.updatedAt = new Date().toISOString();
         await env.JAMIYYA_KV.put(`jam:${jamId}`, JSON.stringify(record));
 
-        return jsonResponse({
+        return jsonResponse(request, env, {
           message: 'تم إرسال طلب تبديل الدور إلى مدير الجمعية بانتظار موافقته.',
-          jamiyya: sanitizeForMember(record),
+          jamiyya: sanitizeForMember(record, url.searchParams.get('m') || ''),
         }, 201);
       }
 
-      // 10. Admin Update (PUT /api/jamiyya/:id) — Auto-updates member phone index
+      // 10. Admin Update (PUT /api/jamiyya/:id)
       if (!subAction && request.method === 'PUT') {
         const auth = await authorizeAdminAndCheckPlan(request, env, record);
         if (!auth.ok) {
-          return jsonResponse({ error: auth.error, code: auth.code }, auth.status);
+          return jsonResponse(request, env, { error: auth.error, code: auth.code }, auth.status);
         }
         const body = await request.json();
+
+        const nextShareAmount = body.shareAmount !== undefined ? Number(body.shareAmount) : Number(record.shareAmount);
+        if (!Number.isFinite(nextShareAmount) || nextShareAmount <= 0) {
+          return jsonResponse(request, env, { error: 'قيمة السهم غير صالحة.' }, 400);
+        }
+
+        const nextShares = Array.isArray(body.shares)
+          ? ensureShareTokens(body.shares, record.shares)
+          : ensureShareTokens(record.shares, record.shares);
+
         const updated = {
           ...record,
-          name: body.name !== undefined ? String(body.name).trim() : record.name,
-          shareAmount: body.shareAmount !== undefined ? Number(body.shareAmount) : record.shareAmount,
-          currency: body.currency !== undefined ? String(body.currency) : record.currency,
-          startMonth: body.startMonth !== undefined ? String(body.startMonth) : record.startMonth,
-          activeMonthIndex: body.activeMonthIndex !== undefined ? Number(body.activeMonthIndex) : record.activeMonthIndex,
-          shares: Array.isArray(body.shares) ? body.shares : record.shares,
+          name: body.name !== undefined ? String(body.name).trim().slice(0, 80) : record.name,
+          shareAmount: nextShareAmount,
+          currency: body.currency !== undefined ? sanitizeCurrency(body.currency, record.currency) : sanitizeCurrency(record.currency, '$'),
+          usdRate: body.usdRate !== undefined ? sanitizeUsdRate(body.usdRate, record.usdRate) : sanitizeUsdRate(record.usdRate, DEFAULT_USD_RATE),
+          startMonth: body.startMonth !== undefined ? String(body.startMonth).slice(0, 20) : record.startMonth,
+          activeMonthIndex: body.activeMonthIndex !== undefined ? Math.max(0, Number(body.activeMonthIndex) || 0) : record.activeMonthIndex,
+          isPublic: body.isPublic !== undefined ? Boolean(body.isPublic) : Boolean(record.isPublic),
+          openSeats: body.openSeats !== undefined ? Math.max(0, Math.min(100, Number(body.openSeats) || 0)) : Number(record.openSeats || 0),
+          organizerName: body.organizerName !== undefined ? String(body.organizerName).trim().slice(0, 60) : (record.organizerName || ''),
+          organizerPhone: body.organizerPhone !== undefined ? normalizePhone(body.organizerPhone).slice(0, 15) : (record.organizerPhone || ''),
+          shares: nextShares,
           payments: body.payments !== undefined ? body.payments : record.payments,
           payouts: body.payouts !== undefined ? body.payouts : record.payouts,
-          swapRequests: Array.isArray(body.swapRequests) ? body.swapRequests : record.swapRequests,
+          swapRequests: Array.isArray(body.swapRequests) ? body.swapRequests.slice(0, 50) : record.swapRequests,
           notifications: Array.isArray(body.notifications) ? body.notifications.slice(0, 40) : (record.notifications || []),
           updatedAt: new Date().toISOString(),
         };
 
         await env.JAMIYYA_KV.put(`jam:${jamId}`, JSON.stringify(updated));
         await syncMemberPhoneIndex(env, jamId, record.shares, updated.shares);
-        return jsonResponse({ jamiyya: stripSecrets(updated) });
+        await syncPublicJamiyyaIndex(env, updated);
+        return jsonResponse(request, env, { jamiyya: stripSecrets(updated) });
       }
 
       // 11. Admin Delete (DELETE /api/jamiyya/:id)
       if (!subAction && request.method === 'DELETE') {
         const auth = await authorizeAdminAndCheckPlan(request, env, record);
         if (!auth.ok) {
-          return jsonResponse({ error: auth.error, code: auth.code }, auth.status);
+          return jsonResponse(request, env, { error: auth.error, code: auth.code }, auth.status);
         }
         await env.JAMIYYA_KV.delete(`jam:${jamId}`);
         await syncMemberPhoneIndex(env, jamId, record.shares, []);
+        await removeFromPublicIndex(env, jamId);
         if (auth.owner) {
           auth.owner.jamiyyaIds = (auth.owner.jamiyyaIds || []).filter(x => x !== jamId);
           await env.JAMIYYA_KV.put(`owner:${auth.owner.phone}`, JSON.stringify(auth.owner));
         }
-        return jsonResponse({ deleted: true });
+        return jsonResponse(request, env, { deleted: true });
       }
 
-      return jsonResponse({ error: 'Method Not Allowed' }, 405);
+      return jsonResponse(request, env, { error: 'Method Not Allowed' }, 405);
     } catch (err) {
-      return jsonResponse({ error: 'خطأ في الخادم: ' + (err.message || 'Unknown') }, 500);
+      return jsonResponse(request, env, { error: 'خطأ في الخادم.' }, 500);
     }
   },
 };
