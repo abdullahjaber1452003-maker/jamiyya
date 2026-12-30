@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#070d19" />
+  <title>لوحة إدارة الاشتراكات — جمعيتي</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;600;700&display=swap');
+    body {
+      font-family: 'Cairo', 'Inter', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(16, 185, 129, 0.14), transparent 38%),
+        radial-gradient(circle at 88% 8%, rgba(245, 158, 11, 0.10), transparent 36%),
+        #070d19;
+      color: #f1f5f9;
+      min-height: 100vh;
+    }
+    .num-font { font-family: 'Inter', 'Cairo', sans-serif; font-variant-numeric: tabular-nums; }
+    .glass {
+      background: rgba(19, 28, 49, 0.84);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.30);
+    }
+    .tab-active {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.32);
+    }
+    .modal-backdrop {
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(6px);
+    }
+  </style>
+</head>
+<body class="pb-12">
+
+  <!-- LOGIN GATE -->
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="glass rounded-3xl w-full max-w-md p-6 sm:p-8 space-y-6">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/40 text-amber-400 flex items-center justify-center shrink-0">
+          <i data-lucide="crown" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-extrabold text-white">لوحة إدارة الاشتراكات</h1>
+          <p class="text-xs text-slate-400">جمعيتي — خاصة بمالك التطبيق فقط</p>
+        </div>
+      </div>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1.5">رقم هاتف المالك</label>
+          <input id="loginPhone" type="tel" required dir="ltr" placeholder="79117048"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-sm num-font text-left focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1.5">الرمز السري (PIN)</label>
+          <input id="loginPin" type="password" required dir="ltr" placeholder="••••"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-sm num-font text-left focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div id="loginError" class="hidden text-xs font-bold text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-xl px-3 py-2"></div>
+        <button id="loginBtn" type="submit"
+          class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold transition shadow-lg">
+          دخول إلى لوحة الإدارة
+        </button>
+      </form>
+
+      <div class="text-[11px] text-slate-400 leading-relaxed border-t border-slate-800 pt-4">
+        تأكد من إضافة المتغير <code class="text-amber-300">SUPER_ADMIN_PHONES</code> في إعدادات Cloudflare Worker بقيمة رقمك قبل تسجيل الدخول.
+      </div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="adminApp" class="hidden">
+    <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-xl">
+      <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-400 flex items-center justify-center shrink-0">
+            <i data-lucide="crown" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-extrabold text-white truncate">إدارة اشتراكات جمعيتي</h1>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">Admin</span>
+            </div>
+            <p id="adminSubtitle" class="text-[11px] text-slate-400 truncate">—</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <a href="./index.html" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            <span>العودة للموقع</span>
+          </a>
+          <button id="btnRefresh" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">تحديث</span>
+          </button>
+          <button id="btnLogout" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-bold transition">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">خروج</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 pt-5 space-y-5">
+      <!-- KPI Strip -->
+      <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div class="glass rounded-2xl p-3.5">
+          <div class="text-[11px] text-slate-400 font-semibold">إجمالي الحسابات</div>
+          <div id="kpiUsers" class="text-2xl font-extrabold text-white num-font mt-1">0</div>
+        </div>
+        <div class="glass rounded-2xl p-3.5">
+          <div class="text-[11px] text-amber-300 font-semibold">اشتراك سنوي</div>
+          <div id="kpiYearly" class="text-2xl font-extrabold text-amber-400 num-font mt-1">0</div>
+        </div>
+        <div class="glass rounded-2xl p-3.5">
+          <div class="text-[11px] text-emerald-300 font-semibold">اشتراك شهري</div>
+          <div id="kpiMonthly" class="text-2xl font-extrabold text-emerald-400 num-font mt-1">0</div>
+        </div>
+        <div class="glass rounded-2xl p-3.5">
+          <div class="text-[11px] text-sky-300 font-semibold">فترة تجريبية</div>
+          <div id="kpiTrial" class="text-2xl font-extrabold text-sky-400 num-font mt-1">0</div>
+        </div>
+        <div class="glass rounded-2xl p-3.5">
+          <div class="text-[11px] text-rose-300 font-semibold">منتهي</div>
+          <div id="kpiExpired" class="text-2xl font-extrabold text-rose-400 num-font mt-1">0</div>
+        </div>
+        <div class="glass rounded-2xl p-3.5">
+          <div class="text-[11px] text-slate-400 font-semibold">عدد الجمعيات</div>
+          <div id="kpiJamiyyas" class="text-2xl font-extrabold text-white num-font mt-1">0</div>
+        </div>
+      </section>
+
+      <!-- Tabs -->
+      <nav class="glass rounded-2xl p-1.5 grid grid-cols-2 gap-1.5 max-w-md">
+        <button type="button" data-tab="users" class="admin-tab tab-active py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition">
+          إدارة المشتركين والاشتراكات
+        </button>
+        <button type="button" data-tab="codes" class="admin-tab py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold text-slate-300 hover:bg-slate-800/70 transition">
+          أكواد التفعيل (سنة / شهر)
+        </button>
+      </nav>
+
+      <!-- TAB 1: USERS & SUBSCRIPTIONS -->
+      <section id="tabUsers" class="space-y-4">
+        <div class="glass rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" data-filter="all" class="u-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white">الكل</button>
+            <button type="button" data-filter="yearly" class="u-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">سنوي</button>
+            <button type="button" data-filter="monthly" class="u-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">شهري</button>
+            <button type="button" data-filter="trial" class="u-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">تجربة</button>
+            <button type="button" data-filter="expired" class="u-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">منتهي</button>
+            <button type="button" data-filter="lifetime_pro" class="u-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">Pro دائم</button>
+          </div>
+          <div class="relative w-full md:w-64">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2"></i>
+            <input id="searchUsers" type="text" placeholder="بحث بالاسم أو الرقم..."
+              class="w-full pr-9 pl-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+
+        <div id="usersList" class="space-y-2.5"></div>
+      </section>
+
+      <!-- TAB 2: ACTIVATION CODES -->
+      <section id="tabCodes" class="hidden space-y-4">
+        <div class="glass rounded-2xl p-4 sm:p-5 space-y-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-white">توليد كود تفعيل جديد</h2>
+            <p class="text-xs text-slate-400 mt-0.5">اختر سنة للبداية (365 يوم) أو شهر للتجديد الشهري (30 يوم)، وانسخ الكود مباشرة للزبون عبر واتساب.</p>
+          </div>
+          <form id="formGenCode" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <select id="codeDays" class="sm:col-span-3 px-3 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-white font-bold">
+              <option value="365">سنة كاملة (365 يوم)</option>
+              <option value="30">شهر واحد (30 يوم)</option>
+              <option value="90">3 شهور (90 يوم)</option>
+            </select>
+            <input id="codeNote" type="text" placeholder="اسم المشترك / ملاحظة (اختياري)"
+              class="sm:col-span-6 px-3 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <button type="submit" class="sm:col-span-3 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-extrabold transition">
+              توليد ونسخ الكود
+            </button>
+          </form>
+        </div>
+
+        <div class="glass rounded-2xl p-4 sm:p-5 space-y-3">
+          <h3 class="text-sm font-extrabold text-white">سجل الأكواد المولّدة</h3>
+          <div id="codesList" class="space-y-2"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- EDIT SUBSCRIPTION MODAL -->
+  <div id="editModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3">
+    <div class="glass rounded-2xl w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-base font-extrabold text-white">تعديل اشتراك المستخدم</h3>
+          <p id="editModalUser" class="text-xs text-slate-400 mt-0.5">—</p>
+        </div>
+        <button type="button" id="closeEditModal" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <input type="hidden" id="editPhone" />
+
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" data-quick-action="activate_year" class="py-2.5 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-xs font-extrabold transition">
+          + سنة (365 يوم)
+        </button>
+        <button type="button" data-quick-action="activate_month" class="py-2.5 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 text-xs font-extrabold transition">
+          + شهر (30 يوم)
+        </button>
+        <button type="button" data-quick-action="reset_trial" class="py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-300 text-xs font-bold transition">
+          إعادة تجربة 30 يوم
+        </button>
+        <button type="button" data-quick-action="expire" class="py-2 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-300 text-xs font-bold transition">
+          إنهاء الاشتراك الآن
+        </button>
+      </div>
+
+      <div class="border-t border-slate-800 pt-3 space-y-2.5">
+        <label class="block text-xs font-bold text-slate-300">تحديد تاريخ انتهاء مخصص</label>
+        <div class="flex items-center gap-2">
+          <input id="editExactDate" type="date" dir="ltr"
+            class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm num-font" />
+          <select id="editCycleType" class="px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-bold">
+            <option value="yearly">سنوي</option>
+            <option value="monthly">شهري</option>
+          </select>
+        </div>
+        <button id="btnSaveExactDate" type="button" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition">
+          حفظ التاريخ المخصص
+        </button>
+      </div>
+
+      <div class="border-t border-slate-800 pt-3 flex items-center gap-2">
+        <button type="button" data-quick-action="set_lifetime" class="flex-1 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition">
+          تفعيل Pro دائم
+        </button>
+        <button type="button" data-quick-action="revoke_lifetime" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">
+          إلغاء Pro الدائم
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 border border-slate-700 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-full shadow-2xl"></div>
+
+  <script>
+    (function () {
+      const API_BASE_URL = 'https://jamiyya-api.abdullahjaber1452003.workers.dev';
+      const SESSION_KEY = 'jamiyya_superadmin_session_v1';
+
+      let state = {
+        auth: null,
+        users: [],
+        codes: [],
+        tab: 'users',
+        filter: 'all',
+        query: ''
+      };
+
+      function escapeHtml(s) {
+        return String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+      }
+
+      function authHeaders() {
+        return {
+          'Content-Type': 'application/json',
+          'X-Owner-Phone': state.auth.phone,
+          'X-Owner-Pin': state.auth.pin
+        };
+      }
+
+      function copyText(text, msg) {
+        navigator.clipboard?.writeText(text).then(() => showToast(msg)).catch(() => showToast('تعذر النسخ التلقائي'));
+      }
+
+      function formatDate(iso) {
+        if (!iso) return '—';
+        try {
+          return String(iso).slice(0, 10);
+        } catch (e) {
+          return '—';
+        }
+      }
+
+      function planMeta(user) {
+        const sub = user.subscription || {};
+        if (sub.plan === 'lifetime_pro') return { key: 'lifetime_pro', label: 'Pro دائم', cls: 'bg-amber-500/20 text-amber-300 border-amber-400/40' };
+        if (sub.plan === 'pro' && sub.billingCycle === 'yearly') return { key: 'yearly', label: 'سنوي ✓', cls: 'bg-amber-500/15 text-amber-300 border-amber-400/30' };
+        if (sub.plan === 'pro') return { key: 'monthly', label: 'شهري ✓', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30' };
+        if (sub.plan === 'trial') return { key: 'trial', label: 'تجربة مجانية', cls: 'bg-sky-500/20 text-sky-300 border-sky-400/30' };
+        return { key: 'expired', label: 'منتهي', cls: 'bg-rose-500/20 text-rose-300 border-rose-400/30' };
+      }
+
+      async function loadOverview() {
+        const res = await fetch(`${API_BASE_URL}/api/superadmin/overview`, { headers: authHeaders() });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'تعذر تحميل البيانات');
+
+        state.users = data.users || [];
+        state.codes = data.recentCodes || [];
+        const s = data.stats || {};
+        document.getElementById('kpiUsers').textContent = s.totalUsers ?? state.users.length;
+        document.getElementById('kpiYearly').textContent = s.yearlyUsers ?? 0;
+        document.getElementById('kpiMonthly').textContent = s.monthlyUsers ?? 0;
+        document.getElementById('kpiTrial').textContent = s.trialUsers ?? 0;
+        document.getElementById('kpiExpired').textContent = s.expiredUsers ?? 0;
+        document.getElementById('kpiJamiyyas').textContent = s.totalJamiyyas ?? 0;
+        document.getElementById('adminSubtitle').textContent = `حساب المالك: ${state.auth.phone}`;
+
+        renderUsers();
+        renderCodes();
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function renderUsers() {
+        const q = state.query.trim().toLowerCase();
+        const filtered = state.users.filter(u => {
+          const pm = planMeta(u);
+          if (state.filter !== 'all' && pm.key !== state.filter) return false;
+          if (q && !String(u.name || '').toLowerCase().includes(q) && !String(u.phone || '').includes(q)) return false;
+          return true;
+        });
+
+        const listEl = document.getElementById('usersList');
+        if (filtered.length === 0) {
+          listEl.innerHTML = `<div class="glass rounded-2xl p-8 text-center text-sm text-slate-400 font-bold">لا توجد حسابات مطابقة للبحث أو الفلتر.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = filtered.map(u => {
+          const pm = planMeta(u);
+          const sub = u.subscription || {};
+          const daysTxt = pm.key === 'lifetime_pro' ? 'غير محدود' : (sub.daysLeft > 0 ? `${sub.daysLeft} يوم متبقي` : 'منتهي');
+          const expTxt = pm.key === 'lifetime_pro' ? 'دائم' : formatDate(sub.expiresAt);
+          return `
+            <div class="glass rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div class="space-y-1 min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-sm sm:text-base font-extrabold text-white truncate">${escapeHtml(u.name || 'مستخدم')}</span>
+                  <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full border ${pm.cls}">${pm.label}</span>
+                  ${sub.isSuperAdmin ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-400 text-slate-950">مالك</span>' : ''}
+                </div>
+                <div class="flex items-center gap-3 text-xs text-slate-400 flex-wrap">
+                  <span class="num-font" dir="ltr">${escapeHtml(u.phone)}</span>
+                  <span>• الجمعيات: <strong class="text-slate-200 num-font">${u.jamiyyaCount || 0}</strong></span>
+                  <span>• ${daysTxt}</span>
+                  <span>• ينتهي: <strong class="text-slate-200 num-font">${expTxt}</strong></span>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 flex-wrap shrink-0">
+                <button type="button" data-action="activate_year" data-phone="${escapeHtml(u.phone)}"
+                  class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-xs font-extrabold transition">
+                  + سنة
+                </button>
+                <button type="button" data-action="activate_month" data-phone="${escapeHtml(u.phone)}"
+                  class="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 text-xs font-extrabold transition">
+                  + شهر
+                </button>
+                <button type="button" data-edit-user="${escapeHtml(u.phone)}"
+                  class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition">
+                  تعديل
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderCodes() {
+        const el = document.getElementById('codesList');
+        if (!state.codes.length) {
+          el.innerHTML = `<div class="text-center text-xs text-slate-400 py-6">لا توجد أكواد مولّدة بعد.</div>`;
+          return;
+        }
+        el.innerHTML = state.codes.map(c => `
+          <div class="rounded-xl bg-slate-900/70 border border-slate-800 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="space-y-0.5 min-w-0">
+              <div class="text-sm font-extrabold text-amber-300 num-font" dir="ltr">${escapeHtml(c.code)}</div>
+              <div class="text-[11px] text-slate-400">
+                ${c.days >= 360 ? 'سنة كاملة' : (c.days === 30 ? 'شهر واحد' : `${c.days} يوم`)}
+                ${c.note ? ` • ${escapeHtml(c.note)}` : ''}
+                ${c.used ? ` • مُستخدم بواسطة <span class="num-font text-slate-200">${escapeHtml(c.usedBy || '')}</span>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${c.used
+                ? '<span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-400">مُستخدم</span>'
+                : `<button type="button" data-copy-code="${escapeHtml(c.code)}" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 text-xs font-bold">نسخ</button>`
+              }
+            </div>
+          </div>
+        `).join('');
+      }
+
+      async function applySubscriptionAction(phone, payload) {
+        const res = await fetch(`${API_BASE_URL}/api/superadmin/set-subscription`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ phone, ...payload })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'تعذر تحديث الاشتراك');
+        showToast(data.message || 'تم تحديث الاشتراك بنجاح ✓');
+        await loadOverview();
+      }
+
+      // Login
+      document.getElementById('loginForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const phone = document.getElementById('loginPhone').value.trim();
+        const pin = document.getElementById('loginPin').value.trim();
+        const errBox = document.getElementById('loginError');
+        errBox.classList.add('hidden');
+        state.auth = { phone, pin };
+        try {
+          await loadOverview();
+          sessionStorage.setItem(SESSION_KEY, JSON.stringify(state.auth));
+          document.getElementById('loginScreen').classList.add('hidden');
+          document.getElementById('adminApp').classList.remove('hidden');
+        } catch (err) {
+          state.auth = null;
+          errBox.textContent = err.message || 'غير مصرح بالدخول';
+          errBox.classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('btnLogout').addEventListener('click', () => {
+        sessionStorage.removeItem(SESSION_KEY);
+        state.auth = null;
+        document.getElementById('adminApp').classList.add('hidden');
+        document.getElementById('loginScreen').classList.remove('hidden');
+      });
+
+      document.getElementById('btnRefresh').addEventListener('click', () => {
+        loadOverview().then(() => showToast('تم تحديث البيانات ✓')).catch(e => showToast(e.message));
+      });
+
+      // Tabs
+      document.querySelectorAll('.admin-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.tab = btn.dataset.tab;
+          document.querySelectorAll('.admin-tab').forEach(b => {
+            const active = b.dataset.tab === state.tab;
+            b.classList.toggle('tab-active', active);
+            b.classList.toggle('text-slate-300', !active);
+          });
+          document.getElementById('tabUsers').classList.toggle('hidden', state.tab !== 'users');
+          document.getElementById('tabCodes').classList.toggle('hidden', state.tab !== 'codes');
+        });
+      });
+
+      // Filters & Search
+      document.querySelectorAll('.u-filter').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.filter = btn.dataset.filter;
+          document.querySelectorAll('.u-filter').forEach(b => {
+            const active = b.dataset.filter === state.filter;
+            b.className = active
+              ? 'u-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white'
+              : 'u-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700';
+          });
+          renderUsers();
+        });
+      });
+
+      document.getElementById('searchUsers').addEventListener('input', (e) => {
+        state.query = e.target.value;
+        renderUsers();
+      });
+
+      // User actions
+      document.getElementById('usersList').addEventListener('click', async (e) => {
+        const quickBtn = e.target.closest('[data-action]');
+        const editBtn = e.target.closest('[data-edit-user]');
+
+        if (quickBtn) {
+          const phone = quickBtn.dataset.phone;
+          const action = quickBtn.dataset.action;
+          try {
+            await applySubscriptionAction(phone, { action });
+          } catch (err) {
+            showToast(err.message);
+          }
+          return;
+        }
+
+        if (editBtn) {
+          const user = state.users.find(u => u.phone === editBtn.dataset.editUser);
+          if (!user) return;
+          document.getElementById('editPhone').value = user.phone;
+          document.getElementById('editModalUser').textContent = `${user.name || 'مستخدم'} — ${user.phone}`;
+          const exp = user.subscription?.expiresAt ? String(user.subscription.expiresAt).slice(0, 10) : '';
+          document.getElementById('editExactDate').value = exp;
+          document.getElementById('editCycleType').value = user.subscription?.billingCycle === 'yearly' ? 'yearly' : 'monthly';
+          document.getElementById('editModal').classList.remove('hidden');
+          if (window.lucide) lucide.createIcons();
+        }
+      });
+
+      document.getElementById('closeEditModal').addEventListener('click', () => {
+        document.getElementById('editModal').classList.add('hidden');
+      });
+
+      document.querySelectorAll('[data-quick-action]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const phone = document.getElementById('editPhone').value;
+          try {
+            await applySubscriptionAction(phone, { action: btn.dataset.quickAction });
+            document.getElementById('editModal').classList.add('hidden');
+          } catch (err) {
+            showToast(err.message);
+          }
+        });
+      });
+
+      document.getElementById('btnSaveExactDate').addEventListener('click', async () => {
+        const phone = document.getElementById('editPhone').value;
+        const dateVal = document.getElementById('editExactDate').value;
+        const billingCycle = document.getElementById('editCycleType').value;
+        if (!dateVal) { showToast('اختر تاريخاً أولاً'); return; }
+        try {
+          await applySubscriptionAction(phone, {
+            action: 'set_date',
+            expiresAt: `${dateVal}T23:59:59.000Z`,
+            billingCycle
+          });
+          document.getElementById('editModal').classList.add('hidden');
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+
+      // Generate Code
+      document.getElementById('formGenCode').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const days = parseInt(document.getElementById('codeDays').value, 10) || 365;
+        const note = document.getElementById('codeNote').value.trim();
+        try {
+          const res = await fetch(`${API_BASE_URL}/api/superadmin/generate-code`, {
+            method: 'POST',
+            headers: authHeaders(),
+            body: JSON.stringify({ days, note })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'تعذر توليد الكود');
+          document.getElementById('codeNote').value = '';
+          state.codes = data.recentCodes || state.codes;
+          renderCodes();
+          copyText(data.code, `تم توليد ونسخ الكود: ${data.code}`);
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+
+      document.getElementById('codesList').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-copy-code]');
+        if (btn) copyText(btn.dataset.copyCode, `تم نسخ الكود: ${btn.dataset.copyCode}`);
+      });
+
+      // Restore session
+      try {
+        const saved = sessionStorage.getItem(SESSION_KEY);
+        if (saved) {
+          state.auth = JSON.parse(saved);
+          loadOverview().then(() => {
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('adminApp').classList.remove('hidden');
+          }).catch(() => {
+            sessionStorage.removeItem(SESSION_KEY);
+            state.auth = null;
+          });
+        }
+      } catch (e) {}
+
+      if (window.lucide) lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>
