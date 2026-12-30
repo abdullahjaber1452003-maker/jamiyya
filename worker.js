@@ -1,5 +1,5 @@
 /**
- * جمعيتي — Cloudflare Worker + KV Backend (v5.0 — Security Hardened + Member Tokens + Custom USD Rate)
+ * جمعيتي — Cloudflare Worker + KV Backend (v5.1 — Security Hardened + Dedicated Admin Overview & Subscription Controls)
  *
  * KV Binding required: JAMIYYA_KV
  * Environment Variable / Secret required for Super Admin:
@@ -111,12 +111,13 @@ async function checkRateLimit(env, action, identifier, limit, windowSec) {
 
 function getSubscriptionStatus(owner, env) {
   if (!owner) {
-    return { plan: 'guest', isPro: true, isSuperAdmin: false, daysLeft: TRIAL_DAYS, expiresAt: null };
+    return { plan: 'guest', billingCycle: 'guest', isPro: true, isSuperAdmin: false, daysLeft: TRIAL_DAYS, expiresAt: null };
   }
   const superAdmin = isSuperAdminPhone(owner.phone, env);
   if (superAdmin || owner.lifetimePro) {
     return {
       plan: 'lifetime_pro',
+      billingCycle: 'lifetime_pro',
       isPro: true,
       isSuperAdmin: superAdmin,
       daysLeft: 9999,
@@ -126,11 +127,14 @@ function getSubscriptionStatus(owner, env) {
   const now = Date.now();
   const proMs = owner.proUntil ? new Date(owner.proUntil).getTime() : 0;
   if (proMs > now) {
+    const daysLeft = Math.max(1, Math.ceil((proMs - now) / 86400000));
+    const billingCycle = owner.billingCycle || (daysLeft > 60 ? 'yearly' : 'monthly');
     return {
       plan: 'pro',
+      billingCycle,
       isPro: true,
       isSuperAdmin: false,
-      daysLeft: Math.max(1, Math.ceil((proMs - now) / 86400000)),
+      daysLeft,
       expiresAt: owner.proUntil,
     };
   }
@@ -140,6 +144,7 @@ function getSubscriptionStatus(owner, env) {
   if (trialMs > now) {
     return {
       plan: 'trial',
+      billingCycle: 'trial',
       isPro: true,
       isSuperAdmin: false,
       daysLeft: Math.max(1, Math.ceil((trialMs - now) / 86400000)),
@@ -148,6 +153,7 @@ function getSubscriptionStatus(owner, env) {
   }
   return {
     plan: 'expired',
+    billingCycle: 'expired',
     isPro: false,
     isSuperAdmin: false,
     daysLeft: 0,
@@ -213,7 +219,6 @@ async function verifyStoredPinHash(storedHash, legacySalt, pin) {
     const computed = await hashPinPbkdf2(pin, saltBytes);
     return { ok: timingSafeEqualStr(computed, storedHash), needsUpgrade: false };
   }
-  // Legacy SHA-256 fallback
   const computedLegacy = await legacyHashPin(legacySalt, pin);
   const ok = timingSafeEqualStr(computedLegacy, storedHash);
   return { ok, needsUpgrade: ok };
@@ -333,7 +338,6 @@ function stripSecrets(jam) {
   };
 }
 
-// Keep a lightweight public directory index in KV
 async function syncPublicJamiyyaIndex(env, jam) {
   try {
     const raw = await env.JAMIYYA_KV.get('public_jamiyyas_idx');
@@ -366,7 +370,6 @@ async function removeFromPublicIndex(env, jamId) {
   } catch (e) {}
 }
 
-// Automatically index every member phone in a Jam'iyya so they can see all their joined Jam'iyyas
 async function syncMemberPhoneIndex(env, jamId, oldShares, newShares) {
   const oldKeys = new Set((oldShares || []).map(s => phoneLookupKey(s.phone)).filter(Boolean));
   const newKeys = new Set((newShares || []).map(s => phoneLookupKey(s.phone)).filter(Boolean));
@@ -434,7 +437,6 @@ async function verifyRecordAdminPin(env, record, pin) {
     return check.ok;
   }
   if (record.adminPin && timingSafeEqualStr(cleanPin, record.adminPin)) {
-    // Auto-upgrade plaintext adminPin to PBKDF2 hash
     record.adminPinHash = await hashPinPbkdf2(cleanPin);
     delete record.adminPin;
     await env.JAMIYYA_KV.put(`jam:${record.id}`, JSON.stringify(record));
@@ -448,7 +450,7 @@ async function authorizeAdminAndCheckPlan(request, env, record) {
   if (owner && (owner.phone === record.ownerPhone || (owner.jamiyyaIds || []).includes(record.id))) {
     const sub = getSubscriptionStatus(owner, env);
     if (!sub.isPro) {
-      return { ok: false, status: 402, error: 'انتهت الفترة التجريبية أو الاشتراك. يرجى تجديد باقة Pro ($3/شهر) للمتابعة.', code: 'SUBSCRIPTION_EXPIRED' };
+      return { ok: false, status: 402, error: 'انتهت الفترة التجريبية أو الاشتراك. يرجى تجديد باقة Pro للمتابعة.', code: 'SUBSCRIPTION_EXPIRED' };
     }
     return { ok: true, owner };
   }
@@ -459,7 +461,7 @@ async function authorizeAdminAndCheckPlan(request, env, record) {
       if (rawOwner) {
         const recOwner = JSON.parse(rawOwner);
         if (!getSubscriptionStatus(recOwner, env).isPro) {
-          return { ok: false, status: 402, error: 'انتهت الفترة التجريبية أو الاشتراك. يرجى تجديد باقة Pro ($3/شهر) للمتابعة.', code: 'SUBSCRIPTION_EXPIRED' };
+          return { ok: false, status: 402, error: 'انتهت الفترة التجريبية أو الاشتراك. يرجى تجديد باقة Pro للمتابعة.', code: 'SUBSCRIPTION_EXPIRED' };
         }
       }
     }
@@ -524,6 +526,7 @@ export default {
           lifetimePro: isSuperAdminPhone(phone, env),
           trialEndsAt,
           proUntil: null,
+          billingCycle: 'trial',
           createdAt: now.toISOString(),
         };
 
@@ -631,6 +634,7 @@ export default {
           owner.trialEndsAt ? new Date(owner.trialEndsAt).getTime() : 0
         );
         owner.proUntil = new Date(baseMs + days * 86400000).toISOString();
+        owner.billingCycle = days >= 300 ? 'yearly' : 'monthly';
         codeObj.used = true;
         codeObj.usedBy = owner.phone;
         codeObj.usedAt = new Date().toISOString();
@@ -691,13 +695,146 @@ export default {
         return jsonResponse(request, env, { recentCodes: rawLog ? JSON.parse(rawLog) : [] });
       }
 
+      // 5b. Super Admin: Full Overview (Users + Stats + Codes)
+      if (path === '/api/superadmin/overview' && request.method === 'GET') {
+        const owner = await verifyOwnerHeaders(request, env);
+        if (!owner || !isSuperAdminPhone(owner.phone, env)) {
+          return jsonResponse(request, env, { error: 'صلاحية خاصة بصاحب التطبيق فقط.' }, 403);
+        }
+
+        const listed = await env.JAMIYYA_KV.list({ prefix: 'owner:', limit: 1000 });
+        const users = [];
+        let yearlyUsers = 0;
+        let monthlyUsers = 0;
+        let trialUsers = 0;
+        let expiredUsers = 0;
+        let totalJamiyyas = 0;
+
+        for (const keyObj of (listed.keys || [])) {
+          const raw = await env.JAMIYYA_KV.get(keyObj.name);
+          if (!raw) continue;
+          const u = JSON.parse(raw);
+          const sub = getSubscriptionStatus(u, env);
+          if (sub.plan === 'pro') {
+            if (sub.billingCycle === 'yearly') yearlyUsers++;
+            else monthlyUsers++;
+          } else if (sub.plan === 'trial') {
+            trialUsers++;
+          } else if (sub.plan === 'expired') {
+            expiredUsers++;
+          }
+          const jamCount = Array.isArray(u.jamiyyaIds) ? u.jamiyyaIds.length : 0;
+          totalJamiyyas += jamCount;
+          users.push({
+            phone: u.phone,
+            name: u.name || 'مستخدم',
+            createdAt: u.createdAt || null,
+            jamiyyaCount: jamCount,
+            subscription: sub,
+          });
+        }
+
+        users.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+        const rawLog = await env.JAMIYYA_KV.get('superadmin:codes_log');
+        const recentCodes = rawLog ? JSON.parse(rawLog) : [];
+
+        return jsonResponse(request, env, {
+          stats: {
+            totalUsers: users.length,
+            yearlyUsers,
+            monthlyUsers,
+            trialUsers,
+            expiredUsers,
+            totalJamiyyas,
+          },
+          users,
+          recentCodes,
+        });
+      }
+
+      // 5c. Super Admin: Update Any User Subscription (Yearly / Monthly / Exact Date / Lifetime / Expire)
+      if (path === '/api/superadmin/set-subscription' && request.method === 'POST') {
+        const adminOwner = await verifyOwnerHeaders(request, env);
+        if (!adminOwner || !isSuperAdminPhone(adminOwner.phone, env)) {
+          return jsonResponse(request, env, { error: 'صلاحية خاصة بصاحب التطبيق فقط.' }, 403);
+        }
+
+        const body = await request.json();
+        const targetPhone = normalizePhone(body.phone);
+        const action = String(body.action || '').trim();
+        if (targetPhone.length < 6) {
+          return jsonResponse(request, env, { error: 'رقم الهاتف غير صالح.' }, 400);
+        }
+
+        const rawTarget = await env.JAMIYYA_KV.get(`owner:${targetPhone}`);
+        if (!rawTarget) {
+          return jsonResponse(request, env, { error: 'الحساب غير موجود.' }, 404);
+        }
+
+        const target = JSON.parse(rawTarget);
+        const now = Date.now();
+        const currentProMs = target.proUntil ? new Date(target.proUntil).getTime() : 0;
+        const baseMs = Math.max(now, currentProMs);
+        let msg = 'تم تحديث الاشتراك بنجاح.';
+
+        if (action === 'activate_year') {
+          target.proUntil = new Date(baseMs + 365 * 86400000).toISOString();
+          target.billingCycle = 'yearly';
+          target.lifetimePro = false;
+          msg = 'تم تفعيل / تمديد اشتراك سنة كاملة (365 يوم) ✓';
+        } else if (action === 'activate_month') {
+          target.proUntil = new Date(baseMs + 30 * 86400000).toISOString();
+          target.billingCycle = 'monthly';
+          target.lifetimePro = false;
+          msg = 'تم تفعيل / تجديد اشتراك شهر (30 يوم) ✓';
+        } else if (action === 'set_date') {
+          const dt = new Date(body.expiresAt);
+          if (Number.isNaN(dt.getTime())) {
+            return jsonResponse(request, env, { error: 'تاريخ غير صالح.' }, 400);
+          }
+          target.proUntil = dt.toISOString();
+          target.billingCycle = body.billingCycle === 'yearly' ? 'yearly' : 'monthly';
+          target.lifetimePro = false;
+          msg = `تم ضبط تاريخ الانتهاء على ${target.proUntil.slice(0, 10)} ✓`;
+        } else if (action === 'reset_trial') {
+          target.trialEndsAt = new Date(now + TRIAL_DAYS * 86400000).toISOString();
+          target.proUntil = null;
+          target.billingCycle = 'trial';
+          target.lifetimePro = false;
+          msg = `تمت إعادة فترة تجربة ${TRIAL_DAYS} يوماً ✓`;
+        } else if (action === 'expire') {
+          const pastIso = new Date(now - 86400000).toISOString();
+          target.proUntil = pastIso;
+          target.trialEndsAt = pastIso;
+          target.billingCycle = 'expired';
+          target.lifetimePro = false;
+          msg = 'تم إنهاء الاشتراك فوراً.';
+        } else if (action === 'set_lifetime') {
+          target.lifetimePro = true;
+          target.billingCycle = 'lifetime_pro';
+          msg = 'تم تفعيل باقة Pro الدائمة ✓';
+        } else if (action === 'revoke_lifetime') {
+          target.lifetimePro = false;
+          target.billingCycle = 'monthly';
+          msg = 'تم إلغاء Pro الدائم.';
+        } else {
+          return jsonResponse(request, env, { error: 'عملية غير معروفة.' }, 400);
+        }
+
+        await env.JAMIYYA_KV.put(`owner:${targetPhone}`, JSON.stringify(target));
+        return jsonResponse(request, env, {
+          message: msg,
+          subscription: getSubscriptionStatus(target, env),
+        });
+      }
+
       // 6. Create new Jam'iyya
       if (path === '/api/jamiyya' && request.method === 'POST') {
         const body = await request.json();
         const owner = await verifyOwnerHeaders(request, env);
         if (owner && !getSubscriptionStatus(owner, env).isPro) {
           return jsonResponse(request, env, {
-            error: 'انتهت الفترة التجريبية أو الاشتراك. يرجى تجديد باقة Pro ($3/شهر) لإنشاء جمعية جديدة.',
+            error: 'انتهت الفترة التجريبية أو الاشتراك. يرجى تجديد باقة Pro لإنشاء جمعية جديدة.',
             code: 'SUBSCRIPTION_EXPIRED',
           }, 402);
         }
