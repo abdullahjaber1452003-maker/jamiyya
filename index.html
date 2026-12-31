@@ -207,7 +207,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v6.8</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v6.9</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -366,16 +366,15 @@
         </div>
 
         <!-- Recipient Highlight -->
-        <div id="recipientBox" class="rounded-2xl p-4 bg-gradient-to-l from-emerald-50 to-teal-50/70 border border-emerald-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="space-y-1">
-            <div class="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
-              <i data-lucide="award" class="w-4 h-4"></i>
+        <div id="recipientBox" class="rounded-2xl p-3 bg-gradient-to-l from-emerald-50 to-teal-50/70 border border-emerald-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="space-y-0.5">
+            <div class="flex items-center gap-1.5 text-[11px] font-bold text-emerald-800">
+              <i data-lucide="award" class="w-3.5 h-3.5"></i>
               <span>صاحب الدور (المستلم هذا الشهر)</span>
             </div>
-            <div id="recipientNames" class="text-lg sm:text-xl font-extrabold text-slate-900">—</div>
-            <div id="recipientAmountNote" class="text-xs text-slate-600">—</div>
-            <div id="recipientCollectedUsd" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-lg num-font mt-1">—</div>
-            <div id="recipientPayoutStatus" class="hidden inline-flex items-center gap-1.5 text-xs font-extrabold px-2.5 py-1 rounded-lg num-font mt-1"></div>
+            <div id="recipientNames" class="text-base sm:text-lg font-extrabold text-slate-900">—</div>
+            <div id="recipientAmountNote" class="text-[11px] text-slate-600">—</div>
+            <div id="recipientPayoutStatus" class="hidden inline-flex items-center gap-1.5 text-[11px] font-extrabold px-2.5 py-1 rounded-lg num-font mt-1"></div>
           </div>
 
           <div class="flex items-center gap-2 flex-wrap">
@@ -387,16 +386,6 @@
           </div>
         </div>
 
-        <!-- Progress Bar -->
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between text-xs sm:text-sm font-bold">
-            <span class="text-slate-700">نسبة التحصيل لهذا الشهر</span>
-            <span id="progressText" class="text-emerald-700 num-font">0%</span>
-          </div>
-          <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden border border-slate-200/60">
-            <div id="progressBar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
-          </div>
-        </div>
       </div>
 
       <!-- Payments List Card -->
@@ -2165,22 +2154,18 @@
         if (topLabelEl) topLabelEl.textContent = `صاحب الدور • الشهر ${mIdx + 1}: ${recSummaryNames}`;
         if (topPctEl) topPctEl.textContent = `${topPct}%`;
 
-        const recUsdEl = document.getElementById('recipientCollectedUsd');
         if (jam.currency === '$') {
           const colUsd = Math.round(collected * 100) / 100;
           const potUsd = Math.round(pot * 100) / 100;
           const remUsd = Math.max(0, Math.round((potUsd - colUsd) * 100) / 100);
-          if (recUsdEl) recUsdEl.textContent = `المتجمع لصاحب الدور: $${colUsd} من $${potUsd}`;
           if (topMainEl) topMainEl.innerHTML = `$${colUsd} <span class="text-xs font-bold text-slate-400">من $${potUsd}</span>`;
           if (topSubEl) topSubEl.textContent = remUsd > 0 ? `متبقي: $${remUsd}` : 'مكتمل التحصيل ✓';
         } else if (jam.currency === 'ل.ل') {
           const colUsd = Math.round((collected / usdRate) * 100) / 100;
           const potUsd = Math.round((pot / usdRate) * 100) / 100;
-          if (recUsdEl) recUsdEl.textContent = `المتجمع لصاحب الدور: ≈ $${colUsd} من $${potUsd} (${formatMoney(collected, 'ل.ل')})`;
           if (topMainEl) topMainEl.innerHTML = `≈ $${colUsd} <span class="text-xs font-bold text-slate-400">من $${potUsd}</span>`;
           if (topSubEl) topSubEl.textContent = `${formatMoney(collected, 'ل.ل')} من ${formatMoney(pot, 'ل.ل')} • بسعر ${usdRate.toLocaleString('en-US')}`;
         } else {
-          if (recUsdEl) recUsdEl.textContent = `المتجمع لصاحب الدور: ${formatMoney(collected, jam.currency)} من ${formatMoney(pot, jam.currency)}`;
           if (topMainEl) topMainEl.innerHTML = `${escapeHtml(formatMoney(collected, jam.currency))} <span class="text-xs font-bold text-slate-400">من ${escapeHtml(formatMoney(pot, jam.currency))}</span>`;
           if (topSubEl) topSubEl.textContent = `نسبة التحصيل: ${topPct}%`;
         }
@@ -2226,10 +2211,6 @@
         if (state.memberViewMode) payoutBtn.classList.add('hidden');
 
         const pct = pot > 0 ? Math.min(100, Math.round((collected / pot) * 100)) : 0;
-        document.getElementById('progressText').textContent = `${pct}% (${formatMoney(collected, jam.currency)} / ${formatMoney(pot, jam.currency)})`;
-        const bar = document.getElementById('progressBar');
-        bar.style.width = `${pct}%`;
-        bar.className = `h-full rounded-full transition-all duration-300 ${pct >= 100 ? 'bg-emerald-600' : 'bg-blue-500'}`;
 
         let paidCount = 0;
         let partialCount = 0;
