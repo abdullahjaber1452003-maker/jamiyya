@@ -207,7 +207,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v6.4</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v6.5</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -1358,33 +1358,63 @@
       }
 
       let lastSyncFailed = false;
+      const PENDING_SYNC_KEY = 'jamiyya_pending_sync_v1';
+      function getPendingSyncIds() {
+        try {
+          const raw = localStorage.getItem(PENDING_SYNC_KEY);
+          const arr = raw ? JSON.parse(raw) : [];
+          return Array.isArray(arr) ? arr : [];
+        } catch (e) { return []; }
+      }
+      function setPendingSync(id, on) {
+        if (!id) return;
+        try {
+          let ids = getPendingSyncIds();
+          ids = on ? Array.from(new Set([id, ...ids])) : ids.filter(x => x !== id);
+          localStorage.setItem(PENDING_SYNC_KEY, JSON.stringify(ids.slice(0, 50)));
+        } catch (e) {}
+      }
+      function hasPendingSync(id) {
+        return getPendingSyncIds().includes(id);
+      }
       function setSyncBadge(text, cls) {
         const sb = document.getElementById('syncModeBadge');
         if (!sb) return;
         sb.textContent = text;
         sb.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full ' + cls;
       }
-      async function syncActiveJamiyyaToCloud() {
+      async function syncActiveJamiyyaToCloud(jamOverride) {
         saveLocalState();
         if (!isOnlineMode() || state.memberViewMode) { lastSyncFailed = false; return; }
-        const jam = getActiveJamiyya();
+        const jam = jamOverride || getActiveJamiyya();
         const owner = getOwnerAccount();
         const pin = getSavedPins()[jam.id];
         if (!pin && !owner) return;
+        if (!navigator.onLine) {
+          setPendingSync(jam.id, true);
+          lastSyncFailed = false;
+          setSyncBadge('غير متصل — حفظ محلي (بانتظار المزامنة)', 'bg-slate-200 text-slate-700');
+          return;
+        }
         setSyncBadge('جارٍ الحفظ...', 'bg-sky-100 text-sky-800');
         try {
+          const originalId = jam.id;
           const res = await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(jam.id)}`, { method: 'PUT', headers: getAuthHeaders(jam.id), body: JSON.stringify(jam) });
+          let ok = res.ok;
           if (res.status === 404 && owner && !jam.id.startsWith('jam_sample')) {
             const cr = await fetch(`${API_BASE_URL}/api/jamiyya`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ ...jam, adminPin: owner.pin }) });
             const cd = await cr.json();
-            if (cr.ok && cd.jamiyya) { jam.id = cd.jamiyya.id; state.activeJamiyyaId = jam.id; saveAdminPin(jam.id, owner.pin); saveLocalState(); }
+            if (cr.ok && cd.jamiyya) { jam.id = cd.jamiyya.id; state.activeJamiyyaId = jam.id; saveAdminPin(jam.id, owner.pin); saveLocalState(); ok = true; }
           }
-          if (res.ok) {
+          if (ok) {
             lastSyncFailed = false;
+            setPendingSync(originalId, false);
+            setPendingSync(jam.id, false);
             setSyncBadge('تم الحفظ ✓', 'bg-emerald-100 text-emerald-800');
             setTimeout(() => { if (isOnlineMode() && !lastSyncFailed) setSyncBadge('متصل أونلاين', 'bg-emerald-100 text-emerald-800'); }, 1800);
           } else if (res.status === 402) {
             lastSyncFailed = false;
+            setPendingSync(jam.id, false);
             const ownerAcc = getOwnerAccount();
             if (ownerAcc) {
               ownerAcc.subscription = { plan: 'expired', isPro: false, isSuperAdmin: false, daysLeft: 0 };
@@ -1394,12 +1424,26 @@
             showToast('انتهت الفترة التجريبية — جدّد باقة Pro ($3/شهر) لحفظ التعديلات');
           } else {
             lastSyncFailed = true;
+            setPendingSync(jam.id, true);
             setSyncBadge('تعذر الحفظ — إعادة المحاولة', 'bg-amber-100 text-amber-800 cursor-pointer');
           }
         } catch (e) {
           lastSyncFailed = true;
+          setPendingSync(jam.id, true);
           setSyncBadge('غير متصل — حفظ محلي (إعادة المحاولة)', 'bg-amber-100 text-amber-800 cursor-pointer');
           showToast('تم الحفظ محلياً — تعذر الاتصال بالسحابة حالياً');
+        }
+      }
+      async function flushPendingSync() {
+        if (!isOnlineMode() || state.memberViewMode || !navigator.onLine) return;
+        const ids = getPendingSyncIds();
+        for (const id of ids) {
+          const jam = state.jamiyyas.find(j => j.id === id);
+          if (!jam || jam.isMemberOnly || id.startsWith('jam_sample')) {
+            setPendingSync(id, false);
+            continue;
+          }
+          await syncActiveJamiyyaToCloud(jam);
         }
       }
 
@@ -3616,6 +3660,8 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
           j.isMemberOnly = false;
           if (pin) saveAdminPin(j.id, pin);
           const idx = state.jamiyyas.findIndex(x => x.id === j.id);
+          // Keep local edits that are still waiting to sync instead of overwriting them
+          if (hasPendingSync(j.id) && idx >= 0) { state.jamiyyas[idx] = { ...j, shares: state.jamiyyas[idx].shares, payments: state.jamiyyas[idx].payments, payouts: state.jamiyyas[idx].payouts }; merged.push(state.jamiyyas[idx]); return; }
           if (idx >= 0) state.jamiyyas[idx] = j;
           else state.jamiyyas.unshift(j);
           merged.push(j);
@@ -3795,6 +3841,49 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
         });
       });
 
+      // Client error monitoring (v6.5): send uncaught errors to the worker log (max 5 per session)
+      (function initClientErrorReporting() {
+        const sentErrors = [];
+        function reportError(payload) {
+          if (!isOnlineMode() || !navigator.onLine) return;
+          if (!payload || !payload.message) return;
+          if (sentErrors.length >= 5) return;
+          if (sentErrors.some(p => p.message === payload.message && p.line === payload.line)) return;
+          sentErrors.push(payload);
+          try {
+            fetch(API_BASE_URL + '/api/client-error', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+              keepalive: true
+            }).catch(() => {});
+          } catch (e) {}
+        }
+        window.addEventListener('error', (ev) => {
+          const msg = (ev && ev.message) || '';
+          if (!msg || /ResizeObserver|Script error\./.test(msg)) return;
+          reportError({
+            message: String(msg).slice(0, 300),
+            source: String(ev.filename || '').split('/').pop() || '',
+            line: ev.lineno || 0,
+            stack: String((ev.error && ev.error.stack) || '').slice(0, 600),
+            page: window.location.pathname + window.location.search,
+            ua: navigator.userAgent
+          });
+        });
+        window.addEventListener('unhandledrejection', (ev) => {
+          const r = ev && ev.reason;
+          const msg = String((r && (r.message || r)) || 'Unhandled rejection').slice(0, 300);
+          if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return;
+          reportError({
+            message: msg,
+            stack: String((r && r.stack) || '').slice(0, 600),
+            page: window.location.pathname + window.location.search,
+            ua: navigator.userAgent
+          });
+        });
+      })();
+
       // Online Mode: Load shared Jam'iyya from ?id=...&m=... URL params
       async function initApp() {
         const params = new URLSearchParams(window.location.search);
@@ -3803,6 +3892,7 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
         if (isOnlineMode() && sharedId) {
           try {
             const savedPin = getSavedPins()[sharedId];
+            const keepLocalPending = savedPin && !memberToken && hasPendingSync(sharedId);
             let res;
             if (savedPin && !memberToken) {
               res = await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(sharedId)}/admin-auth`, {
@@ -3819,7 +3909,7 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
               state.memberViewMode = false;
             }
             const data = await res.json();
-            if (res.ok && data.jamiyya) {
+            if (res.ok && data.jamiyya && !keepLocalPending) {
               const exists = state.jamiyyas.findIndex(j => j.id === data.jamiyya.id);
               if (exists >= 0) state.jamiyyas[exists] = data.jamiyya;
               else state.jamiyyas.unshift(data.jamiyya);
@@ -3831,7 +3921,9 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
             showToast('تعذر تحميل الجمعية من السحابة');
           }
         }
-        if (!sharedId && isOnlineMode()) { const so = getOwnerAccount(); if (so && so.phone && so.pin) { const prevId = state.activeJamiyyaId; renderAll(false); try { await fetchOwnerJamiyyas(so.phone, so.pin); if (state.jamiyyas.some(x => x.id === prevId)) state.activeJamiyyaId = prevId; } catch (e) {} } } renderAll(false); } // Notifications Modal & PWA Service Worker
+        if (!sharedId && isOnlineMode()) { const so = getOwnerAccount(); if (so && so.phone && so.pin) { const prevId = state.activeJamiyyaId; renderAll(false); try { await fetchOwnerJamiyyas(so.phone, so.pin); if (state.jamiyyas.some(x => x.id === prevId)) state.activeJamiyyaId = prevId; } catch (e) {} } }
+        await flushPendingSync();
+        renderAll(false); } // Notifications Modal & PWA Service Worker
       function updatePushStatusUI() {
         const badge = document.getElementById('pushStatusBadge');
         const btn = document.getElementById('btnEnableDeviceNotif');
@@ -3954,6 +4046,10 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
         const jam = getActiveJamiyya();
         if (!jam || !jam.id || jam.id.startsWith('jam_sample')) return;
         if (['modalPayment', 'modalPayout', 'modalShare', 'modalConfirm', 'modalAdminAuth'].some(id => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); })) return;
+        if (hasPendingSync(jam.id)) {
+          if (navigator.onLine) syncActiveJamiyyaToCloud(jam);
+          return;
+        }
         if (lastSyncFailed) return;
         const isMember = Boolean(state.memberViewMode);
         isPullingCloud = true;
@@ -4034,7 +4130,7 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
       window.addEventListener('online', () => {
         if (isOnlineMode() && !state.memberViewMode) {
           showToast('عاد الاتصال — جارٍ المزامنة ✓');
-          syncActiveJamiyyaToCloud();
+          flushPendingSync().then(() => syncActiveJamiyyaToCloud());
         }
       });
       window.addEventListener('offline', () => {

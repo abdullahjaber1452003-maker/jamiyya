@@ -139,12 +139,15 @@
       </section>
 
       <!-- Tabs -->
-      <nav class="glass rounded-2xl p-1.5 grid grid-cols-2 gap-1.5 max-w-md">
+      <nav class="glass rounded-2xl p-1.5 grid grid-cols-3 gap-1.5 max-w-2xl">
         <button type="button" data-tab="users" class="admin-tab tab-active py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition">
           إدارة المشتركين والاشتراكات
         </button>
         <button type="button" data-tab="codes" class="admin-tab py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold text-slate-300 hover:bg-slate-800/70 transition">
           أكواد التفعيل (سنة / شهر)
+        </button>
+        <button type="button" data-tab="errors" class="admin-tab py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold text-slate-300 hover:bg-slate-800/70 transition">
+          أخطاء المستخدمين
         </button>
       </nav>
 
@@ -203,6 +206,20 @@
         <div class="glass rounded-2xl p-4 sm:p-5 space-y-3">
           <h3 class="text-sm font-extrabold text-white">سجل الأكواد المولّدة</h3>
           <div id="codesList" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: CLIENT ERRORS -->
+      <section id="tabErrors" class="hidden space-y-4">
+        <div class="glass rounded-2xl p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-extrabold text-white">أخطاء المستخدمين (آخر 14 يوم)</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">أخطاء JavaScript اللي تصير عند المستخدمين بالتطبيق — بتوصل تلقائياً من الصفحة الرئيسية.</p>
+            </div>
+            <button id="btnRefreshErrors" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold shrink-0 transition">تحديث</button>
+          </div>
+          <div id="errorsList" class="space-y-2"></div>
         </div>
       </section>
     </main>
@@ -486,7 +503,39 @@
           });
           document.getElementById('tabUsers').classList.toggle('hidden', state.tab !== 'users');
           document.getElementById('tabCodes').classList.toggle('hidden', state.tab !== 'codes');
+          document.getElementById('tabErrors').classList.toggle('hidden', state.tab !== 'errors');
+          if (state.tab === 'errors') loadErrors().catch(e => showToast(e.message));
         });
+      });
+
+      async function loadErrors() {
+        const listEl = document.getElementById('errorsList');
+        listEl.innerHTML = '<div class="text-center text-xs text-slate-400 py-4">جارٍ التحميل...</div>';
+        const res = await fetch(`${API_BASE_URL}/api/superadmin/errors`, { headers: authHeaders() });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'تعذر تحميل الأخطاء');
+        const errors = data.errors || [];
+        if (!errors.length) {
+          listEl.innerHTML = '<div class="text-center text-xs text-emerald-300 py-6 font-bold">ما في أخطاء مسجلة ✓</div>';
+          return;
+        }
+        listEl.innerHTML = errors.map(er => `
+          <div class="rounded-xl bg-slate-900/70 border border-slate-800 p-3 space-y-1">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-xs font-extrabold text-rose-300 break-all" dir="ltr">${escapeHtml(er.message)}</span>
+              <span class="text-[10px] text-slate-500 num-font shrink-0" dir="ltr">${escapeHtml((er.createdAt || '').slice(0, 16).replace('T', ' '))}</span>
+            </div>
+            <div class="text-[11px] text-slate-400 flex items-center gap-2 flex-wrap">
+              ${er.source ? `<span class="num-font" dir="ltr">${escapeHtml(er.source)}${er.line ? ':' + er.line : ''}</span>` : ''}
+              ${er.page ? `<span class="num-font" dir="ltr">${escapeHtml(er.page)}</span>` : ''}
+            </div>
+            ${er.stack ? `<pre class="text-[10px] text-slate-500 whitespace-pre-wrap break-all bg-slate-950/60 rounded-lg p-2 max-h-32 overflow-auto" dir="ltr">${escapeHtml(er.stack)}</pre>` : ''}
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('btnRefreshErrors').addEventListener('click', () => {
+        loadErrors().then(() => showToast('تم تحديث الأخطاء ✓')).catch(e => showToast(e.message));
       });
 
       // Filters & Search

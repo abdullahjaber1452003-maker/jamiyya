@@ -483,7 +483,7 @@ async function createKvBackup(env, opts) {
     const listed = await env.JAMIYYA_KV.list(cursor ? { cursor } : {});
     for (const keyObj of (listed.keys || [])) {
       const name = keyObj.name;
-      if (name.startsWith(BACKUP_PREFIX) || name.startsWith('rl:')) continue;
+      if (name.startsWith(BACKUP_PREFIX) || name.startsWith('rl:') || name.startsWith('errlog:')) continue;
       const val = await env.JAMIYYA_KV.get(name);
       if (val !== null && val !== undefined) {
         entries[name] = val;
@@ -503,6 +503,22 @@ async function createKvBackup(env, opts) {
 async function listKvBackups(env) {
   const listed = await env.JAMIYYA_KV.list({ prefix: BACKUP_PREFIX, limit: 1000 });
   return (listed.keys || []).map(k => ({ key: k.name })).sort((a, b) => b.key.localeCompare(a.key));
+}
+
+async function listClientErrors(env, limit = 100) {
+  const listed = await env.JAMIYYA_KV.list({ prefix: 'errlog:', limit: 1000 });
+  const keys = (listed.keys || []).map(k => k.name).sort((a, b) => b.localeCompare(a)).slice(0, 14);
+  const errors = [];
+  for (const key of keys) {
+    const raw = await env.JAMIYYA_KV.get(key);
+    if (!raw) continue;
+    try {
+      const list = JSON.parse(raw);
+      if (Array.isArray(list)) errors.push(...list);
+    } catch (e) {}
+  }
+  errors.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  return errors.slice(0, limit);
 }
 
 async function restoreKvBackup(env, key) {
@@ -544,6 +560,36 @@ export default {
         const raw = await env.JAMIYYA_KV.get('public_jamiyyas_idx');
         const list = raw ? JSON.parse(raw) : [];
         return jsonResponse(request, env, { jamiyyas: list });
+      }
+
+      // 0a. Client Error Report (POST /api/client-error)
+      if (path === '/api/client-error' && request.method === 'POST') {
+        const rl = await checkRateLimit(env, 'client-error', getClientIp(request), 30, 60);
+        if (!rl.allowed) {
+          return jsonResponse(request, env, { ok: false }, 429);
+        }
+        const body = await request.json().catch(() => ({}));
+        const message = String(body.message || '').trim().slice(0, 300);
+        if (!message) {
+          return jsonResponse(request, env, { ok: false, error: 'message required' }, 400);
+        }
+        const entry = {
+          id: 'err_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+          message,
+          source: String(body.source || '').slice(0, 200),
+          line: Number(body.line) || 0,
+          stack: String(body.stack || '').slice(0, 600),
+          page: String(body.page || '').slice(0, 200),
+          ua: String(body.ua || request.headers.get('User-Agent') || '').slice(0, 200),
+          createdAt: new Date().toISOString(),
+        };
+        const key = `errlog:${entry.createdAt.slice(0, 10)}`;
+        const rawLog = await env.JAMIYYA_KV.get(key);
+        let list = [];
+        try { const parsed = rawLog ? JSON.parse(rawLog) : []; list = Array.isArray(parsed) ? parsed : []; } catch (e) { list = []; }
+        list.unshift(entry);
+        await env.JAMIYYA_KV.put(key, JSON.stringify(list.slice(0, 100)), { expirationTtl: 14 * 86400 });
+        return jsonResponse(request, env, { ok: true }, 201);
       }
 
       // 1. Register Account (POST /api/auth/register)
@@ -947,6 +993,15 @@ export default {
           restored: result.restored,
           backupCreatedAt: result.backupCreatedAt,
         });
+      }
+
+      // 5e. Super Admin: Recent Client Errors
+      if (path === '/api/superadmin/errors' && request.method === 'GET') {
+        const owner = await verifyOwnerHeaders(request, env);
+        if (!owner || !isSuperAdminPhone(owner.phone, env)) {
+          return jsonResponse(request, env, { error: 'صلاحية خاصة بصاحب التطبيق فقط.' }, 403);
+        }
+        return jsonResponse(request, env, { errors: await listClientErrors(env, 100) });
       }
 
       // 6. Create new Jam'iyya

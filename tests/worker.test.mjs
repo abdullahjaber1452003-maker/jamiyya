@@ -142,6 +142,31 @@ test('scheduled backup saves all data and restore brings a deleted jamiyya back'
   assert.equal(badKey.status, 400);
 });
 
+test('client errors are stored and only the super admin can read them', async () => {
+  const { env } = makeEnv();
+  await register(env, '70000001', '1234', 'المالك');
+  await register(env, '70000002', '1234', 'عادي');
+
+  const empty = await call(env, '/api/client-error', { method: 'POST', body: { message: '' } });
+  assert.equal(empty.status, 400);
+
+  const sent = await call(env, '/api/client-error', {
+    method: 'POST',
+    body: { message: 'TypeError: boom', source: 'index.html', line: 42, page: '/jamiyya/' },
+  });
+  assert.equal(sent.status, 201);
+  assert.equal(sent.json.ok, true);
+
+  const denied = await call(env, '/api/superadmin/errors', { headers: ownerHeaders('70000002') });
+  assert.equal(denied.status, 403);
+
+  const listed = await call(env, '/api/superadmin/errors', { headers: ownerHeaders('70000001') });
+  assert.equal(listed.status, 200);
+  assert.equal(listed.json.errors.length, 1);
+  assert.equal(listed.json.errors[0].message, 'TypeError: boom');
+  assert.equal(listed.json.errors[0].line, 42);
+});
+
 test('trial plan has a limit on the number of jamiyyas', async () => {
   const { env } = makeEnv();
   await register(env, '70000002', '1234', 'عضو تجربة');
