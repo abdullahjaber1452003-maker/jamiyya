@@ -1,0 +1,7 @@
+name = "jamiyya-api"
+main = "worker.js"
+compatibility_date = "2026-11-29"
+
+[[kv_namespaces]]
+binding = "JAMIYYA_KV"
+id = "4f14f0ba6b264bfebd9e2f50d55f2f42"
