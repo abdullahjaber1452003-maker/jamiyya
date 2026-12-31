@@ -207,7 +207,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v6.9</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v6.10</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -560,6 +560,13 @@
           </div>
           <div class="sm:col-span-2 bg-slate-50/80 border border-slate-200/80 rounded-xl p-3 space-y-2">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="sm:col-span-2 bg-violet-50/70 border border-violet-200/80 rounded-xl p-3 space-y-2">
+            <label for="editWhishNumber" class="text-xs font-extrabold text-violet-900">رقم Whish Money لاستلام الدفعات (اختياري)</label>
+            <input id="editWhishNumber" type="tel" dir="ltr" placeholder="مثال: 03123456" class="w-full px-3 py-2 text-sm bg-white border border-violet-200 rounded-xl num-font text-left focus:outline-none focus:ring-2 focus:ring-violet-500" />
+            <p class="text-[11px] text-violet-700">إذا حطيت رقمك، بيظهر للأعضاء بطاقة «الدفع عبر Whish Money» مع رقمك وملاحظة خاصة بكل عضو.</p>
+          </div>
+          <div class="sm:col-span-2 bg-slate-50/80 border border-slate-200/80 rounded-xl p-3 space-y-2">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <label for="editUsdRate" class="text-xs font-extrabold text-slate-800">سعر صرف الدولار (للتحويل من ل.ل)</label>
               <div class="flex items-center gap-1.5">
                 <button type="button" data-quick-rate="89000" class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 text-slate-700 border border-slate-200 text-[11px] font-bold num-font transition">89,000</button>
@@ -742,6 +749,10 @@
           </button>
         </div>
       </form>
+
+      <div id="payModalWhishNote" class="hidden admin-only text-[11px] font-bold text-violet-900 bg-violet-50 border border-violet-200 rounded-xl px-3 py-2">
+        ملاحظة تحويل Whish لهذا العضو: <span id="payModalWhishNoteCode" class="num-font" dir="ltr">—</span>
+      </div>
 
       <!-- Ready WhatsApp payment message (Admin) -->
       <div id="payModalWhatsAppBox" class="hidden admin-only rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 space-y-2">
@@ -1937,6 +1948,12 @@
         document.body.removeChild(ta);
       }
 
+      function getWhishNoteCode(share) {
+        if (!share) return '';
+        const raw = String(share.id || '').replace(/[^a-zA-Z0-9]/g, '');
+        return 'J' + raw.slice(-6).toUpperCase();
+      }
+
       function buildWhatsAppLink(phone, message) {
         const cleanPhone = String(phone || '').replace(/[^\d]/g, '');
         const encoded = encodeURIComponent(message);
@@ -2442,6 +2459,43 @@
           `;
         }
 
+        let whishHtml = '';
+        const whishNumber = String(jam.whishNumber || '').trim();
+        if (whishNumber) {
+          const wIdx = Number(jam.activeMonthIndex || 0);
+          const wInfo = getPaymentInfo(jam, wIdx, share);
+          const wRem = Math.max(0, Math.round((wInfo.remaining || 0) * 100) / 100);
+          const whishNote = getWhishNoteCode(share);
+          let waTellHtml = '';
+          if (jam.organizerPhone) {
+            const tellMsg = `السلام عليكم، أنا ${share.name}. حوّلت ${formatMoney(wRem > 0 ? wRem : totalRem, jam.currency)} عبر Whish Money إلى الرقم ${whishNumber} والملاحظة: ${whishNote}.`;
+            waTellHtml = `<a href="${escapeHtml(buildWhatsAppLink(jam.organizerPhone, tellMsg))}" target="_blank" rel="noopener noreferrer" class="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition">أرسلت التحويل — إبلاغ المدير على واتساب</a>`;
+          }
+          whishHtml = `
+            <div class="rounded-xl border border-violet-200 bg-violet-50 p-3 space-y-2">
+              <div class="text-xs font-extrabold text-violet-900">الدفع عبر Whish Money</div>
+              <div class="text-[11px] text-violet-800 leading-relaxed">حوّل المبلغ من تطبيق Whish Money إلى الرقم التالي، واكتب الملاحظة تحت بخانة الملاحظة.</div>
+              <div class="flex items-center justify-between gap-2 bg-white border border-violet-200 rounded-xl px-3 py-2">
+                <div class="min-w-0">
+                  <div class="text-[10px] font-bold text-slate-500">رقم Whish Money</div>
+                  <div class="text-sm font-extrabold text-slate-900 num-font" dir="ltr">${escapeHtml(whishNumber)}</div>
+                </div>
+                <button type="button" data-copy-whish="number" class="px-2.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-extrabold shrink-0 transition">نسخ الرقم</button>
+              </div>
+              <div class="flex items-center justify-between gap-2 bg-white border border-violet-200 rounded-xl px-3 py-2">
+                <div class="min-w-0">
+                  <div class="text-[10px] font-bold text-slate-500">ملاحظتك الخاصة (اكتبها بخانة الملاحظة)</div>
+                  <div class="text-sm font-extrabold text-slate-900 num-font" dir="ltr">${escapeHtml(whishNote)}</div>
+                </div>
+                <button type="button" data-copy-whish="note" class="px-2.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-extrabold shrink-0 transition">نسخ الملاحظة</button>
+              </div>
+              <div class="text-[11px] font-extrabold text-violet-900">المطلوب منك هذا الشهر: <span class="num-font">${escapeHtml(formatMoney(wRem, jam.currency))}</span>${totalRem > 0.01 ? ` <span class="font-bold text-violet-700">• المتبقي كلياً: <span class="num-font">${escapeHtml(formatMoney(totalRem, jam.currency))}</span></span>` : ''}</div>
+              ${waTellHtml}
+              <div class="text-[10px] text-violet-700 leading-relaxed">الدفعة تنزل على حسابك بعد ما يوصلك التحويل ويتم التأكيد.</div>
+            </div>
+          `;
+        }
+
         const logsHtml = allLogs.length === 0
           ? '<div class="text-xs text-slate-400 font-semibold text-center py-2">لا توجد دفعات مسجلة لك بعد.</div>'
           : allLogs.slice(0, 20).map(l => `
@@ -2479,6 +2533,7 @@
             </div>
           </div>
           ${payoutHtml}
+          ${whishHtml}
           <div class="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 flex items-center justify-between gap-2">
             <div class="text-[11px] font-extrabold text-sky-900">🔔 إشعارات الدفع على هذا الجهاز
               <span id="memberPushStatus" class="block text-[10px] font-bold text-sky-700 mt-0.5">جارٍ التحقق...</span>
@@ -2496,6 +2551,15 @@
 
       const _memberPushCardEl = document.getElementById('personalMemberCard');
       if (_memberPushCardEl) _memberPushCardEl.addEventListener('click', async (e) => {
+        const copyWhishBtn = e.target.closest('[data-copy-whish]');
+        if (copyWhishBtn) {
+          const jam = getActiveJamiyya();
+          const shareId = state.viewerShareId || jam.viewerShareId;
+          const share = jam.shares.find(s => s.id === shareId);
+          if (copyWhishBtn.dataset.copyWhish === 'note') copyToClipboard(getWhishNoteCode(share), 'تم نسخ ملاحظة التحويل ✓');
+          else copyToClipboard(String(jam.whishNumber || ''), 'تم نسخ رقم Whish Money ✓');
+          return;
+        }
         const btn = e.target.closest('#btnEnableMemberPush');
         if (!btn) return;
         const jam = getActiveJamiyya();
@@ -2522,7 +2586,7 @@
         if (editAmtEl && document.activeElement !== editAmtEl) editAmtEl.value = jam.shareAmount || 10;
         if (editCurEl && document.activeElement !== editCurEl) editCurEl.value = jam.currency || '$';
         if (editUsdRateEl && document.activeElement !== editUsdRateEl) editUsdRateEl.value = Number(jam.usdRate || 90000);
-        toggleStartInputVisibility('edit',editModeEl?editModeEl.value:cfg.mode);const pk=document.getElementById('editIsPublic');if(pk){pk.checked=Boolean(jam.isPublic);document.getElementById('editPublicFields').classList.toggle('hidden',!pk.checked);document.getElementById('editOpenSeats').value=jam.openSeats||'';document.getElementById('editOrganizerName').value=jam.organizerName||'';document.getElementById('editOrganizerPhone').value=jam.organizerPhone||'';}
+        toggleStartInputVisibility('edit',editModeEl?editModeEl.value:cfg.mode);const pk=document.getElementById('editIsPublic');if(pk){pk.checked=Boolean(jam.isPublic);document.getElementById('editPublicFields').classList.toggle('hidden',!pk.checked);document.getElementById('editOpenSeats').value=jam.openSeats||'';document.getElementById('editOrganizerName').value=jam.organizerName||'';document.getElementById('editOrganizerPhone').value=jam.organizerPhone||'';}const editWhishEl=document.getElementById('editWhishNumber');if(editWhishEl&&document.activeElement!==editWhishEl)editWhishEl.value=jam.whishNumber||'';
 
         const container = document.getElementById('membersList');
         if (jam.shares.length === 0) {
@@ -2973,6 +3037,18 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
           `).join('');
         }
 
+        const whishNoteEl = document.getElementById('payModalWhishNote');
+        if (whishNoteEl) {
+          const wn = String(jam.whishNumber || '').trim();
+          const codeEl = document.getElementById('payModalWhishNoteCode');
+          if (wn && !state.memberViewMode) {
+            if (codeEl) codeEl.textContent = getWhishNoteCode(share);
+            whishNoteEl.classList.remove('hidden');
+          } else {
+            whishNoteEl.classList.add('hidden');
+          }
+        }
+
         const waBox = document.getElementById('payModalWhatsAppBox');
         if (waBox) {
           const r = lastPaymentReceipt;
@@ -3355,7 +3431,7 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
         jam.startMonth = newStart;
         jam.shareAmount = newAmt;
         jam.usdRate = newUsdRate;
-        jam.currency=newCur;jam.isPublic=document.getElementById('editIsPublic').checked;jam.openSeats=parseInt(document.getElementById('editOpenSeats').value,10)||0;jam.organizerName=document.getElementById('editOrganizerName').value.trim();jam.organizerPhone=document.getElementById('editOrganizerPhone').value.trim();setTimeout(loadPublicJamiyyas,1000);
+        jam.currency=newCur;jam.isPublic=document.getElementById('editIsPublic').checked;jam.openSeats=parseInt(document.getElementById('editOpenSeats').value,10)||0;jam.organizerName=document.getElementById('editOrganizerName').value.trim();jam.organizerPhone=document.getElementById('editOrganizerPhone').value.trim();jam.whishNumber=(document.getElementById('editWhishNumber').value||'').replace(/[^0-9+]/g,'').slice(0,20);setTimeout(loadPublicJamiyyas,1000);
         showToast('تم حفظ تعديلات الجمعية وتحديث جدول الدورات ✓');
         renderAll(true);
       });
