@@ -132,6 +132,92 @@
     body.theme-dark #progressBar {
       box-shadow: 0 0 14px rgba(16, 185, 129, 0.55);
     }
+
+    /* v6.11 — Unified calm palette: secondary colors (sky/violet/indigo/purple/blue) become neutral slate, buttons become emerald */
+    body:not(.theme-dark) .bg-sky-50,
+    body:not(.theme-dark) .bg-sky-50\/80,
+    body:not(.theme-dark) .bg-violet-50,
+    body:not(.theme-dark) .bg-violet-50\/70,
+    body:not(.theme-dark) .bg-indigo-50,
+    body:not(.theme-dark) .bg-purple-50,
+    body:not(.theme-dark) .bg-blue-50 {
+      background-color: #f8fafc !important;
+      border-color: #e2e8f0 !important;
+    }
+    body:not(.theme-dark) .border-sky-200,
+    body:not(.theme-dark) .border-violet-200,
+    body:not(.theme-dark) .border-violet-200\/80,
+    body:not(.theme-dark) .border-indigo-200,
+    body:not(.theme-dark) .border-purple-200 {
+      border-color: #e2e8f0 !important;
+    }
+    body:not(.theme-dark) .text-sky-900,
+    body:not(.theme-dark) .text-sky-800,
+    body:not(.theme-dark) .text-sky-700,
+    body:not(.theme-dark) .text-violet-900,
+    body:not(.theme-dark) .text-violet-800,
+    body:not(.theme-dark) .text-violet-700,
+    body:not(.theme-dark) .text-indigo-700,
+    body:not(.theme-dark) .text-purple-700,
+    body:not(.theme-dark) .text-blue-700 {
+      color: #334155 !important;
+    }
+    body:not(.theme-dark) .bg-sky-600,
+    body:not(.theme-dark) .bg-violet-600,
+    body:not(.theme-dark) .bg-indigo-600,
+    body:not(.theme-dark) .bg-blue-600,
+    body:not(.theme-dark) .bg-purple-600 {
+      background-color: #059669 !important;
+    }
+    body:not(.theme-dark) .hover\:bg-sky-700:hover,
+    body:not(.theme-dark) .hover\:bg-violet-700:hover,
+    body:not(.theme-dark) .hover\:bg-indigo-700:hover,
+    body:not(.theme-dark) .hover\:bg-blue-700:hover,
+    body:not(.theme-dark) .hover\:bg-purple-700:hover {
+      background-color: #047857 !important;
+    }
+    body.theme-dark .bg-sky-50,
+    body.theme-dark .bg-sky-50\/80,
+    body.theme-dark .bg-violet-50,
+    body.theme-dark .bg-violet-50\/70,
+    body.theme-dark .bg-indigo-50,
+    body.theme-dark .bg-purple-50,
+    body.theme-dark .bg-blue-50 {
+      background-color: rgba(15, 23, 42, 0.72) !important;
+      border-color: rgba(148, 163, 184, 0.14) !important;
+    }
+    body.theme-dark .border-sky-200,
+    body.theme-dark .border-violet-200,
+    body.theme-dark .border-violet-200\/80,
+    body.theme-dark .border-indigo-200,
+    body.theme-dark .border-purple-200 {
+      border-color: rgba(148, 163, 184, 0.14) !important;
+    }
+    body.theme-dark .text-sky-900,
+    body.theme-dark .text-sky-800,
+    body.theme-dark .text-sky-700,
+    body.theme-dark .text-violet-900,
+    body.theme-dark .text-violet-800,
+    body.theme-dark .text-violet-700,
+    body.theme-dark .text-indigo-700,
+    body.theme-dark .text-purple-700,
+    body.theme-dark .text-blue-700 {
+      color: #cbd5e1 !important;
+    }
+    body.theme-dark .bg-sky-600,
+    body.theme-dark .bg-violet-600,
+    body.theme-dark .bg-indigo-600,
+    body.theme-dark .bg-blue-600,
+    body.theme-dark .bg-purple-600 {
+      background-color: #059669 !important;
+    }
+    body.theme-dark .hover\:bg-sky-700:hover,
+    body.theme-dark .hover\:bg-violet-700:hover,
+    body.theme-dark .hover\:bg-indigo-700:hover,
+    body.theme-dark .hover\:bg-blue-700:hover,
+    body.theme-dark .hover\:bg-purple-700:hover {
+      background-color: #047857 !important;
+    }
     body.theme-dark .bg-emerald-50,
     body.theme-dark .bg-emerald-50\/70 {
       background-color: rgba(16, 185, 129, 0.14) !important;
@@ -152,16 +238,6 @@
     body.theme-dark .text-amber-800,
     body.theme-dark .text-amber-700 {
       color: #fcd34d !important;
-    }
-    body.theme-dark .bg-sky-50,
-    body.theme-dark .bg-sky-50\/80 {
-      background-color: rgba(56, 189, 248, 0.13) !important;
-      border-color: rgba(56, 189, 248, 0.28) !important;
-    }
-    body.theme-dark .text-sky-900,
-    body.theme-dark .text-sky-800,
-    body.theme-dark .text-sky-700 {
-      color: #7dd3fc !important;
     }
     body.theme-dark .bg-indigo-50 {
       background-color: rgba(129, 140, 248, 0.15) !important;
@@ -207,7 +283,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v6.10</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v6.11</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -281,7 +357,7 @@
   </header>
 
   <!-- Main Container (Phone: full width | iPad: spacious | iMac: wide 2-column dashboard) -->
-  <main class="w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-8 pt-3 sm:pt-5 space-y-4">
+  <main class="w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-8 pt-4 sm:pt-6 space-y-5 sm:space-y-6">
 
     <!-- Paid vs Remaining Summary (top of every jamiyya) -->
     <section id="jamiyyaSummaryBar" class="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-xs grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -322,7 +398,7 @@
     <section id="publicCarouselSection" class="hidden space-y-2"><div class="flex items-center justify-between px-0.5"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><h2 class="text-xs sm:text-sm font-extrabold text-slate-800">جمعيات مقترحة للانضمام</h2></div><span id="publicCarouselCount" class="text-[11px] font-bold text-slate-400">-</span></div><div id="publicCarouselList" class="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory"></div></section>
 
     <!-- Personal Member Card (Shown only when opened via personal ?m= link or matched phone) -->
-    <section id="personalMemberCard" class="hidden bg-white rounded-2xl border-2 border-amber-300/80 p-4 shadow-xs space-y-3 animate-fade"></section>
+    <section id="personalMemberCard" class="hidden bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs space-y-4 animate-fade"></section>
 
     <!-- Navigation Tabs (iPad & iMac) -->
     <nav class="hidden sm:grid bg-white p-1.5 rounded-2xl border border-slate-200/80 grid-cols-3 gap-1.5 shadow-xs" aria-label="أقسام التطبيق">
@@ -342,7 +418,7 @@
     </nav>
 
     <!-- TAB 1: DASHBOARD -->
-    <section id="tab-dashboard" class="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-start animate-fade">
+    <section id="tab-dashboard" class="space-y-5 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start animate-fade">
       <!-- Month Switcher & Recipient Card -->
       <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-xs space-y-4 lg:sticky lg:top-20">
         <div class="flex items-center justify-between gap-2">
