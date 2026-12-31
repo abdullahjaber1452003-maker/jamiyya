@@ -207,7 +207,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v6.7</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v6.8</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -753,6 +753,17 @@
           </button>
         </div>
       </form>
+
+      <!-- Ready WhatsApp payment message (Admin) -->
+      <div id="payModalWhatsAppBox" class="hidden admin-only rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 space-y-2">
+        <div class="text-xs font-extrabold text-emerald-900">✓ تم تسجيل الدفعة</div>
+        <div id="payModalWhatsAppHint" class="text-[11px] font-semibold text-emerald-800">—</div>
+        <div id="payModalWhatsAppPreview" class="hidden text-[11px] text-slate-700 bg-white border border-emerald-200 rounded-xl p-2.5 whitespace-pre-line leading-relaxed"></div>
+        <a id="payModalWhatsAppLink" href="#" target="_blank" rel="noopener noreferrer" class="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold transition">
+          <i data-lucide="message-circle" class="w-4 h-4"></i>
+          إرسال رسالة الدفع على واتساب
+        </a>
+      </div>
 
       <!-- Payment Logs History -->
       <div class="space-y-2">
@@ -1909,6 +1920,7 @@
 
       function closeModal(id) {
         document.getElementById(id).classList.add('hidden');
+        if (id === 'modalPayment') lastPaymentReceipt = null;
       }
 
       function copyToClipboard(text, successMsg) {
@@ -2980,11 +2992,40 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
           `).join('');
         }
 
+        const waBox = document.getElementById('payModalWhatsAppBox');
+        if (waBox) {
+          const r = lastPaymentReceipt;
+          if (!state.memberViewMode && r && r.jamId === jam.id && r.shareId === share.id) {
+            const amountTxt = formatMoney(r.amount, jam.currency);
+            const paidTxt = formatMoney(r.totalPaidAll, jam.currency);
+            const dueTxt = formatMoney(r.totalDueAll, jam.currency);
+            const remTxt = formatMoney(r.totalRemAll, jam.currency);
+            const remLine = r.totalRemAll > 0.01 ? `المتبقي عليك: ${remTxt}` : 'ما بقي عليك شي — مكتمل ✓';
+            const waMsg = `السلام عليكم ${share.name} 👋\nتم تسجيل دفعتك في جمعية «${jam.name}»: ${amountTxt}\nصار مجموع اللي دفعته: ${paidTxt} من ${dueTxt}\n${remLine}\nشكراً لك ✓`;
+            const link = document.getElementById('payModalWhatsAppLink');
+            const hint = document.getElementById('payModalWhatsAppHint');
+            const preview = document.getElementById('payModalWhatsAppPreview');
+            if (preview) { preview.textContent = waMsg; preview.classList.remove('hidden'); }
+            if (share.phone) {
+              link.href = buildWhatsAppLink(share.phone, waMsg);
+              link.classList.remove('hidden');
+              hint.textContent = `رقم ${share.name}: ${share.phone}`;
+            } else {
+              link.classList.add('hidden');
+              hint.textContent = 'رقم هاتف العضو غير مسجل — أضفه من تبويب «الأعضاء» لإرسال الرسالة على واتساب.';
+            }
+            waBox.classList.remove('hidden');
+          } else {
+            waBox.classList.add('hidden');
+          }
+        }
+
         document.getElementById('modalPayment').classList.remove('hidden');
         if (window.lucide) lucide.createIcons();
       }
 
       let isSubmittingPayment = false;
+      let lastPaymentReceipt = null;
       function addPaymentRecord(shareId, amount, note) {
         if (isSubmittingPayment) return;
         if (!guardProWrite()) return;
@@ -3002,6 +3043,7 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
         const undoPaymentFn = () => {
           jam.payments = prevPaymentsSnap;
           jam.notifications = prevPayNotifsSnap;
+          lastPaymentReceipt = null;
           showToast('تم التراجع عن الدفعة وإرجاع الحساب ✓');
           renderAll(true);
           if (!document.getElementById('modalPayment').classList.contains('hidden')) {
@@ -3062,6 +3104,17 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
         totalDueAll = Math.round(totalDueAll * 100) / 100;
         const totalRemAll = Math.max(0, Math.round((totalDueAll - totalPaidAll) * 100) / 100);
         const paidSummary = `صار مجموع مدفوعاته ${formatMoney(totalPaidAll, jam.currency)} من ${formatMoney(totalDueAll, jam.currency)} — المتبقي عليه ${formatMoney(totalRemAll, jam.currency)}`;
+        lastPaymentReceipt = {
+          jamId: jam.id,
+          shareId: share.id,
+          shareName: share.name,
+          phone: share.phone || '',
+          amount: Math.round(Number(amount) * 100) / 100,
+          totalPaidAll,
+          totalDueAll,
+          totalRemAll,
+          monthNo: mIdx + 1,
+        };
         if (carried.length > 0) {
           const parts = carried.map(c => `${formatMoney(c.amount, jam.currency)} للشهر ${c.month}`).join('، ');
           const msg = (curApplied > 0

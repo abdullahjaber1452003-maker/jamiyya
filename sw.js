@@ -1,5 +1,5 @@
 // جمعيتي — Service Worker (PWA + Offline App Shell + Device Notifications)
-const CACHE_NAME = 'jamiyya-shell-v6.7';
+const CACHE_NAME = 'jamiyya-shell-v6.8';
 const APP_SHELL = ['./', './index.html', './manifest.json', './admin.html'];
 
 self.addEventListener('install', (event) => {
