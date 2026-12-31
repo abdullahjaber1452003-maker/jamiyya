@@ -207,7 +207,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v6.3</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v6.4</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -324,46 +324,6 @@
     <!-- Personal Member Card (Shown only when opened via personal ?m= link or matched phone) -->
     <section id="personalMemberCard" class="hidden bg-white rounded-2xl border-2 border-amber-300/80 p-4 shadow-xs space-y-3 animate-fade"></section>
 
-    <!-- Top-of-Page Recipient Collected USD Summary -->
-    <section id="topCollectedUsdCard" class="bg-white rounded-2xl border border-emerald-200/80 p-3.5 sm:p-4 shadow-xs flex items-center justify-between gap-3">
-      <div class="min-w-0 space-y-0.5">
-        <div class="flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
-          <i data-lucide="award" class="w-3.5 h-3.5 shrink-0"></i>
-          <span id="topUsdRecipientLabel" class="truncate">صاحب الدور (الشهر 1): —</span>
-        </div>
-        <div id="topUsdMainValue" class="text-xl sm:text-2xl font-extrabold text-emerald-700 num-font leading-tight">$0</div>
-        <div id="topUsdSubText" class="text-[11px] text-slate-500 num-font truncate">—</div>
-        <div id="topUsdPayoutStatus" class="hidden inline-flex items-center gap-1 text-[11px] font-extrabold px-2 py-0.5 rounded-lg num-font mt-1"></div>
-      </div>
-      <div class="shrink-0 text-left">
-        <span id="topUsdPctBadge" class="inline-flex items-center px-2.5 py-1 rounded-xl text-xs font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200/80 num-font">0%</span>
-      </div>
-    </section>
-<section id="balanceAlertBox" class="hidden bg-amber-50/90 border border-amber-300 rounded-2xl p-3.5 shadow-xs space-y-2 animate-fade"></section>
-<!-- KPI Summary Strip -->
-    <section id="kpiStrip" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
-      <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs">
-        <div class="text-xs text-slate-500 font-semibold mb-1">قيمة القبض الشهري</div>
-        <div id="kpiPot" class="text-xl sm:text-2xl font-extrabold text-emerald-700 num-font">$0</div>
-        <div id="kpiShareInfo" class="text-[11px] text-slate-400 mt-0.5">—</div>
-      </div>
-      <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs">
-        <div class="text-xs text-slate-500 font-semibold mb-1">مدة الجمعية</div>
-        <div id="kpiDuration" class="text-xl sm:text-2xl font-extrabold text-slate-800 num-font">0 شهر</div>
-        <div id="kpiDateRange" class="text-[11px] text-slate-400 mt-0.5 truncate">—</div>
-      </div>
-      <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs">
-        <div class="text-xs text-slate-500 font-semibold mb-1">تم تجميعه هذا الشهر</div>
-        <div id="kpiCollected" class="text-xl sm:text-2xl font-extrabold text-blue-700 num-font">$0</div>
-        <div id="kpiRemaining" class="text-[11px] text-slate-400 mt-0.5">—</div>
-      </div>
-      <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs">
-        <div class="text-xs text-slate-500 font-semibold mb-1">الأشهر المنجزة</div>
-        <div id="kpiCompletedMonths" class="text-xl sm:text-2xl font-extrabold text-slate-800 num-font">0 / 0</div>
-        <div id="kpiTotalMembers" class="text-[11px] text-slate-400 mt-0.5">—</div>
-      </div>
-    </section>
-
     <!-- Navigation Tabs (iPad & iMac) -->
     <nav class="hidden sm:grid bg-white p-1.5 rounded-2xl border border-slate-200/80 grid-cols-3 gap-1.5 shadow-xs" aria-label="أقسام التطبيق">
       <button type="button" data-tab="dashboard" class="tab-btn tab-active py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition">
@@ -465,6 +425,53 @@
           <!-- Dynamically populated -->
         </div>
       </div>
+      <details id="moreDetailsBox" class="mt-4 lg:mt-5 bg-white rounded-2xl border border-slate-200/80 shadow-xs lg:col-span-12">
+        <summary class="cursor-pointer select-none px-3.5 sm:px-5 py-3 text-xs sm:text-sm font-extrabold text-slate-700 flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5"><i data-lucide="info" class="w-4 h-4"></i> تفاصيل أكثر عن الجمعية</span>
+          <span class="text-[11px] font-bold text-slate-400">اضغط للعرض</span>
+        </summary>
+        <div class="px-3.5 sm:px-5 pb-4 space-y-3">
+              <!-- Top-of-Page Recipient Collected USD Summary -->
+              <section id="topCollectedUsdCard" class="bg-white rounded-2xl border border-emerald-200/80 p-3.5 sm:p-4 shadow-xs flex items-center justify-between gap-3">
+                <div class="min-w-0 space-y-0.5">
+                  <div class="flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
+                    <i data-lucide="award" class="w-3.5 h-3.5 shrink-0"></i>
+                    <span id="topUsdRecipientLabel" class="truncate">صاحب الدور (الشهر 1): —</span>
+                  </div>
+                  <div id="topUsdMainValue" class="text-xl sm:text-2xl font-extrabold text-emerald-700 num-font leading-tight">$0</div>
+                  <div id="topUsdSubText" class="text-[11px] text-slate-500 num-font truncate">—</div>
+                  <div id="topUsdPayoutStatus" class="hidden inline-flex items-center gap-1 text-[11px] font-extrabold px-2 py-0.5 rounded-lg num-font mt-1"></div>
+                </div>
+                <div class="shrink-0 text-left">
+                  <span id="topUsdPctBadge" class="inline-flex items-center px-2.5 py-1 rounded-xl text-xs font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200/80 num-font">0%</span>
+                </div>
+              </section>
+          <section id="balanceAlertBox" class="hidden bg-amber-50/90 border border-amber-300 rounded-2xl p-3.5 shadow-xs space-y-2 animate-fade"></section>
+          <!-- KPI Summary Strip -->
+              <section id="kpiStrip" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+                <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs">
+                  <div class="text-xs text-slate-500 font-semibold mb-1">قيمة القبض الشهري</div>
+                  <div id="kpiPot" class="text-xl sm:text-2xl font-extrabold text-emerald-700 num-font">$0</div>
+                  <div id="kpiShareInfo" class="text-[11px] text-slate-400 mt-0.5">—</div>
+                </div>
+                <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs">
+                  <div class="text-xs text-slate-500 font-semibold mb-1">مدة الجمعية</div>
+                  <div id="kpiDuration" class="text-xl sm:text-2xl font-extrabold text-slate-800 num-font">0 شهر</div>
+                  <div id="kpiDateRange" class="text-[11px] text-slate-400 mt-0.5 truncate">—</div>
+                </div>
+                <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs">
+                  <div class="text-xs text-slate-500 font-semibold mb-1">تم تجميعه هذا الشهر</div>
+                  <div id="kpiCollected" class="text-xl sm:text-2xl font-extrabold text-blue-700 num-font">$0</div>
+                  <div id="kpiRemaining" class="text-[11px] text-slate-400 mt-0.5">—</div>
+                </div>
+                <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs">
+                  <div class="text-xs text-slate-500 font-semibold mb-1">الأشهر المنجزة</div>
+                  <div id="kpiCompletedMonths" class="text-xl sm:text-2xl font-extrabold text-slate-800 num-font">0 / 0</div>
+                  <div id="kpiTotalMembers" class="text-[11px] text-slate-400 mt-0.5">—</div>
+                </div>
+              </section>
+        </div>
+      </details>
     </section>
 
     <!-- TAB 2: SCHEDULE & DRAW -->
