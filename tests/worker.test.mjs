@@ -167,6 +167,106 @@ test('client errors are stored and only the super admin can read them', async ()
   assert.equal(listed.json.errors[0].line, 42);
 });
 
+test('member push subscription and payment notification encrypt the payload end to end', async () => {
+  const subtle = globalThis.crypto.subtle;
+  const { env, store } = makeEnv();
+  const vapidKeys = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const vapidPub = Buffer.from(await subtle.exportKey('raw', vapidKeys.publicKey)).toString('base64url');
+  const vapidJwk = await subtle.exportKey('jwk', vapidKeys.privateKey);
+  env.VAPID_KEYS = JSON.stringify({ publicKey: vapidPub, privateJwk: vapidJwk });
+  await register(env, '70000001', '1234', 'المالك');
+  const created = await createJam(env, '70000001');
+  const id = created.json.id;
+  const share = JSON.parse(store.get(`jam:${id}`)).shares[0];
+  assert.ok(share.memberToken);
+
+  const ua = await subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const uaPub = Buffer.from(await subtle.exportKey('raw', ua.publicKey));
+  const authSecret = Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(16)));
+  const subscription = {
+    endpoint: 'https://push.example.test/send/abc',
+    keys: { p256dh: uaPub.toString('base64url'), auth: authSecret.toString('base64url') },
+  };
+
+  const keyRes = await call(env, '/api/push/public-key');
+  assert.equal(keyRes.status, 200);
+  assert.equal(keyRes.json.publicKey, vapidPub);
+
+  const badToken = await call(env, '/api/push/subscribe', { method: 'POST', body: { jamId: id, memberToken: 'wrong-token', subscription } });
+  assert.equal(badToken.status, 403);
+  const sub = await call(env, '/api/push/subscribe', { method: 'POST', body: { jamId: id, memberToken: share.memberToken, subscription } });
+  assert.equal(sub.status, 201);
+
+  const denied = await call(env, `/api/jamiyya/${id}/notify-member`, { method: 'POST', body: { shareId: share.id, body: 'x' } });
+  assert.equal(denied.status, 403);
+
+  let captured = null;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, opts) => {
+    captured = { url: String(url), opts };
+    return new Response('', { status: 201 });
+  };
+  let sent;
+  try {
+    sent = await call(env, `/api/jamiyya/${id}/notify-member`, {
+      method: 'POST',
+      headers: ownerHeaders('70000001'),
+      body: { shareId: share.id, title: 'جمعيتي — تم تسجيل دفعتك ✓', body: 'تم تسجيل دفعة $10' },
+    });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.equal(sent.status, 200);
+  assert.equal(sent.json.sent, true);
+  assert.equal(captured.url, subscription.endpoint);
+  const headers = captured.opts.headers;
+  assert.equal(headers['Content-Encoding'], 'aes128gcm');
+
+  const m = /^vapid t=([^,]+), k=(.+)$/.exec(headers.Authorization);
+  assert.ok(m, 'VAPID authorization header');
+  assert.equal(m[2], vapidPub);
+  const [jh, ph, sig] = m[1].split('.');
+  const jwtPayload = JSON.parse(Buffer.from(ph, 'base64url').toString('utf8'));
+  assert.equal(jwtPayload.aud, 'https://push.example.test');
+  const sigOk = await subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, vapidKeys.publicKey, Buffer.from(sig, 'base64url'), Buffer.from(`${jh}.${ph}`));
+  assert.equal(sigOk, true);
+
+  // Decrypt the aes128gcm body as the member's phone would
+  const body = Buffer.from(captured.opts.body);
+  const salt = body.subarray(0, 16);
+  assert.equal(body[20], 65);
+  const asPub = body.subarray(21, 21 + 65);
+  const cipher = body.subarray(21 + 65);
+  const asKey = await subtle.importKey('raw', asPub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = Buffer.from(await subtle.deriveBits({ name: 'ECDH', public: asKey }, ua.privateKey, 256));
+  const hmac = async (key, data) => {
+    const k = await subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    return Buffer.from(await subtle.sign('HMAC', k, data));
+  };
+  const keyInfo = Buffer.concat([Buffer.from('WebPush: info\0'), uaPub, asPub]);
+  const prkKey = await hmac(authSecret, shared);
+  const ikm = await hmac(prkKey, Buffer.concat([keyInfo, Buffer.from([1])]));
+  const prk = await hmac(salt, ikm);
+  const cek = (await hmac(prk, Buffer.from('Content-Encoding: aes128gcm\0\x01'))).subarray(0, 16);
+  const nonce = (await hmac(prk, Buffer.from('Content-Encoding: nonce\0\x01'))).subarray(0, 12);
+  const aes = await subtle.importKey('raw', cek, { name: 'AES-GCM' }, false, ['decrypt']);
+  const plain = Buffer.from(await subtle.decrypt({ name: 'AES-GCM', iv: nonce, tagLength: 128 }, aes, cipher));
+  assert.equal(plain[plain.length - 1], 2);
+  const payload = JSON.parse(plain.subarray(0, plain.length - 1).toString('utf8'));
+  assert.equal(payload.title, 'جمعيتي — تم تسجيل دفعتك ✓');
+  assert.ok(payload.data.url.includes('m=' + share.memberToken));
+
+  // A member without a subscription gets sent:false
+  store.delete(`push:${share.memberToken}`);
+  const notSub = await call(env, `/api/jamiyya/${id}/notify-member`, {
+    method: 'POST',
+    headers: ownerHeaders('70000001'),
+    body: { shareId: share.id, body: 'x' },
+  });
+  assert.equal(notSub.json.sent, false);
+  assert.equal(notSub.json.reason, 'not_subscribed');
+});
+
 test('trial plan has a limit on the number of jamiyyas', async () => {
   const { env } = makeEnv();
   await register(env, '70000002', '1234', 'عضو تجربة');

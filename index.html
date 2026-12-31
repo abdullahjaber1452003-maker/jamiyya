@@ -207,7 +207,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v6.6</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v6.7</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -1248,6 +1248,140 @@
           }
           new Notification(title, { body, dir: 'rtl', lang: 'ar' });
         } catch (e) {}
+      }
+
+      // ---------- Web Push: instant notification on the member's phone ----------
+      let memberPushState = 'unknown'; // unknown | unsupported | off | denied | on
+      let memberPushBusy = false;
+      let _pushRefreshedFor = '';
+      function getMemberPushToken() {
+        if (!state.memberViewMode) return '';
+        const fromUrl = new URLSearchParams(window.location.search).get('m') || '';
+        return String(state.viewerMemberToken || fromUrl || '').trim();
+      }
+      function urlBase64ToUint8Array(base64String) {
+        const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+        const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const raw = atob(base64);
+        const out = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+        return out;
+      }
+      let _pushPublicKeyCache = null;
+      async function getPushPublicKey() {
+        if (_pushPublicKeyCache) return _pushPublicKeyCache;
+        const res = await fetch(`${API_BASE_URL}/api/push/public-key`);
+        const data = await res.json();
+        if (!res.ok || !data.publicKey) throw new Error('push not configured');
+        _pushPublicKeyCache = data.publicKey;
+        return _pushPublicKeyCache;
+      }
+      function updateMemberPushUI() {
+        const statusEl = document.getElementById('memberPushStatus');
+        const btn = document.getElementById('btnEnableMemberPush');
+        if (!statusEl || !btn) return;
+        btn.disabled = false;
+        if (memberPushState === 'on') {
+          statusEl.textContent = 'مفعّل ✓ — رح يوصلك إشعار لما يسجلوا دفعتك';
+          btn.textContent = 'مفعّل ✓';
+          btn.disabled = true;
+        } else if (memberPushState === 'denied') {
+          statusEl.textContent = 'الإشعارات محظورة من إعدادات المتصفح';
+          btn.textContent = 'محظور';
+        } else if (memberPushState === 'unsupported') {
+          statusEl.textContent = 'هذا المتصفح ما بيدعم الإشعارات — على الآيفون أضف الموقع للشاشة الرئيسية أولاً';
+          btn.textContent = 'غير مدعوم';
+          btn.disabled = true;
+        } else {
+          statusEl.textContent = 'غير مفعّل — اضغط للتفعيل';
+          btn.textContent = 'تفعيل';
+        }
+      }
+      async function ensureMemberPushSubscription(jam, askPermission) {
+        const token = getMemberPushToken();
+        if (!isOnlineMode() || !jam || !jam.id || !token) return false;
+        if (!('serviceWorker' in navigator) || !('PushManager' in window) || typeof Notification === 'undefined') {
+          memberPushState = 'unsupported'; updateMemberPushUI(); return false;
+        }
+        if (memberPushBusy) return false;
+        memberPushBusy = true;
+        try {
+          if (Notification.permission === 'default' && askPermission) {
+            await Notification.requestPermission();
+          }
+          if (Notification.permission !== 'granted') {
+            memberPushState = Notification.permission === 'denied' ? 'denied' : 'off';
+            updateMemberPushUI();
+            return false;
+          }
+          const reg = await navigator.serviceWorker.ready;
+          const publicKey = await getPushPublicKey();
+          let sub = await reg.pushManager.getSubscription();
+          if (!sub) {
+            sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) });
+          }
+          const subJson = sub.toJSON ? sub.toJSON() : { endpoint: sub.endpoint, keys: sub.keys };
+          const res = await fetch(`${API_BASE_URL}/api/push/subscribe`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ jamId: jam.id, memberToken: token, subscription: subJson })
+          });
+          if (!res.ok) throw new Error('subscribe failed');
+          memberPushState = 'on';
+          updateMemberPushUI();
+          return true;
+        } catch (e) {
+          memberPushState = 'off';
+          updateMemberPushUI();
+          return false;
+        } finally {
+          memberPushBusy = false;
+        }
+      }
+      async function refreshMemberPushState(jam) {
+        const token = getMemberPushToken();
+        if (!token || !jam || !jam.id) return;
+        if (_pushRefreshedFor === token && memberPushState !== 'unknown') { updateMemberPushUI(); return; }
+        _pushRefreshedFor = token;
+        if (!('serviceWorker' in navigator) || !('PushManager' in window) || typeof Notification === 'undefined') {
+          memberPushState = 'unsupported';
+        } else if (Notification.permission === 'denied') {
+          memberPushState = 'denied';
+        } else if (Notification.permission === 'granted') {
+          try {
+            const reg = await navigator.serviceWorker.ready;
+            const sub = await reg.pushManager.getSubscription();
+            if (sub) {
+              memberPushState = 'on';
+              const subJson = sub.toJSON ? sub.toJSON() : { endpoint: sub.endpoint, keys: sub.keys };
+              fetch(`${API_BASE_URL}/api/push/subscribe`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ jamId: jam.id, memberToken: token, subscription: subJson })
+              }).catch(() => {});
+            } else {
+              memberPushState = 'off';
+            }
+          } catch (e) { memberPushState = 'off'; }
+        } else {
+          memberPushState = 'off';
+        }
+        updateMemberPushUI();
+      }
+      async function sendPaymentPushToMember(jam, share, amount, summary) {
+        if (!isOnlineMode() || state.memberViewMode || !jam || !jam.id || !share || !share.id) return null;
+        try {
+          const bodyText = typeof amount === 'number'
+            ? `تم تسجيل دفعة ${formatMoney(amount, jam.currency)} في «${jam.name}» • ${summary || ''}`.trim()
+            : String(summary || 'تم تسجيل دفعة جديدة في جمعيتك ✓');
+          const res = await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(jam.id)}/notify-member`, {
+            method: 'POST',
+            headers: getAuthHeaders(jam.id),
+            body: JSON.stringify({ shareId: share.id, title: 'جمعيتي — تم تسجيل دفعتك ✓', body: bodyText.slice(0, 300) })
+          });
+          if (!res.ok) return null;
+          return await res.json().catch(() => null);
+        } catch (e) { return null; }
       }
 
       function pushJamNotification(jam, type, text, triggerDevice) {
@@ -2352,13 +2486,32 @@
             </div>
           </div>
           ${payoutHtml}
+          <div class="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 flex items-center justify-between gap-2">
+            <div class="text-[11px] font-extrabold text-sky-900">🔔 إشعارات الدفع على هذا الجهاز
+              <span id="memberPushStatus" class="block text-[10px] font-bold text-sky-700 mt-0.5">جارٍ التحقق...</span>
+            </div>
+            <button type="button" id="btnEnableMemberPush" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-extrabold shrink-0 transition">تفعيل</button>
+          </div>
           <details class="group">
             <summary class="cursor-pointer text-xs font-extrabold text-slate-700 hover:text-emerald-700 select-none">سجل دفعاتك الكامل بالتواريخ (${allLogs.length})</summary>
             <div class="space-y-1.5 mt-2 max-h-56 overflow-y-auto">${logsHtml}</div>
           </details>
         `;
         card.classList.remove('hidden');
+        refreshMemberPushState(jam);
       }
+
+      const _memberPushCardEl = document.getElementById('personalMemberCard');
+      if (_memberPushCardEl) _memberPushCardEl.addEventListener('click', async (e) => {
+        const btn = e.target.closest('#btnEnableMemberPush');
+        if (!btn) return;
+        const jam = getActiveJamiyya();
+        if (memberPushState === 'on') return;
+        const ok = await ensureMemberPushSubscription(jam, true);
+        if (ok) showToast('تم تفعيل إشعارات الدفع على هذا الجهاز ✓ — رح يوصلك إشعار لما يسجلوا دفعتك');
+        else showToast('تعذر تفعيل الإشعارات — جرّب من Chrome أو أضف الموقع للشاشة الرئيسية على الآيفون');
+        updateMemberPushUI();
+      });
 
       function renderMembers(jam, totalMonths) {
         const cfg = parseStartConfig(jam.startMonth);
@@ -2925,6 +3078,8 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
           showToast(`تم تسجيل دفعة ${formatMoney(curApplied, jam.currency)} لـ ${share.name} ✓`, undoPaymentFn);
         }
         renderAll(true);
+        // Push the payment notification straight to the member's phone (if he enabled it from his private link)
+        sendPaymentPushToMember(jam, share, Math.round(Number(amount) * 100) / 100, paidSummary);
         openPaymentModal(shareId);
         } finally {
           setTimeout(() => { isSubmittingPayment = false; }, 600);
@@ -3949,7 +4104,9 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
         }
         if (!sharedId && isOnlineMode()) { const so = getOwnerAccount(); if (so && so.phone && so.pin) { const prevId = state.activeJamiyyaId; renderAll(false); try { await fetchOwnerJamiyyas(so.phone, so.pin); if (state.jamiyyas.some(x => x.id === prevId)) state.activeJamiyyaId = prevId; } catch (e) {} } }
         await flushPendingSync();
-        renderAll(false); } // Notifications Modal & PWA Service Worker
+        renderAll(false);
+        if (state.memberViewMode) refreshMemberPushState(getActiveJamiyya());
+        } // Notifications Modal & PWA Service Worker
       function updatePushStatusUI() {
         const badge = document.getElementById('pushStatusBadge');
         const btn = document.getElementById('btnEnableDeviceNotif');
@@ -4049,6 +4206,7 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
           updatePushStatusUI();
           if (perm === 'granted') {
             await sendDeviceNotification('جمعيتي', 'تم تفعيل إشعارات الجهاز بنجاح ✓');
+            if (state.memberViewMode) await ensureMemberPushSubscription(getActiveJamiyya(), true);
             showToast('تم تفعيل إشعارات الجهاز بنجاح ✓');
           } else {
             showToast('لم يتم منح إذن الإشعارات');

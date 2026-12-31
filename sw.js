@@ -1,5 +1,5 @@
 // جمعيتي — Service Worker (PWA + Offline App Shell + Device Notifications)
-const CACHE_NAME = 'jamiyya-shell-v6.6';
+const CACHE_NAME = 'jamiyya-shell-v6.7';
 const APP_SHELL = ['./', './index.html', './manifest.json', './admin.html'];
 
 self.addEventListener('install', (event) => {
@@ -56,14 +56,41 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
+// Web Push: notification arrives even when the app is closed
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch (e) {
+    data = { body: event.data ? event.data.text() : '' };
+  }
+  const title = (data && data.title) || 'جمعيتي';
+  const body = (data && data.body) || 'في تحديث جديد على جمعيتك';
+  const url = (data && data.data && data.data.url) || './index.html';
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      dir: 'rtl',
+      lang: 'ar',
+      tag: 'jamiyya-update',
+      renotify: true,
+      data: { url },
+    })
+  );
+});
+
 self.addEventListener('notificationclick', (event) => {
+  const target = (event.notification.data && event.notification.data.url) || './index.html';
   event.notification.close();
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
-        if ('focus' in client) return client.focus();
+        if ('focus' in client && client.url && client.url.split('?')[0] === target.split('?')[0]) {
+          return client.focus();
+        }
       }
-      if (self.clients.openWindow) return self.clients.openWindow('./index.html');
+      if ('focus' in client && target === './index.html') return client.focus();
+      if (self.clients.openWindow) return self.clients.openWindow(target);
     })
   );
 });

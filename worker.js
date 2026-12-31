@@ -474,6 +474,114 @@ async function authorizeAdminAndCheckPlan(request, env, record) {
   return { ok: false, status: 403, error: 'غير مصرح — يرجى تسجيل الدخول كمدير.' };
 }
 
+// ---------- Web Push (VAPID + aes128gcm, RFC 8291/8292) ----------
+function b64urlEncode(bytes) {
+  let bin = '';
+  const arr = new Uint8Array(bytes);
+  for (let i = 0; i < arr.length; i++) bin += String.fromCharCode(arr[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function b64urlDecode(str) {
+  const clean = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
+  const pad = clean + '='.repeat((4 - (clean.length % 4)) % 4);
+  const bin = atob(pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function concatBytes() {
+  const parts = Array.from(arguments).map(p => (p instanceof Uint8Array ? p : new Uint8Array(p)));
+  const total = parts.reduce((a, p) => a + p.length, 0);
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const p of parts) { out.set(p, off); off += p.length; }
+  return out;
+}
+
+function getVapidConfig(env) {
+  try {
+    const parsed = JSON.parse((env && env.VAPID_KEYS) || '');
+    if (parsed && parsed.publicKey && parsed.privateJwk) return parsed;
+  } catch (e) {}
+  return null;
+}
+
+async function hmacSha256(keyBytes, dataBytes) {
+  const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', key, dataBytes));
+}
+
+async function createVapidJwt(env, audience) {
+  const cfg = getVapidConfig(env);
+  if (!cfg) return null;
+  const enc = new TextEncoder();
+  const header = b64urlEncode(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const payload = b64urlEncode(enc.encode(JSON.stringify({
+    aud: audience,
+    exp: Math.floor(Date.now() / 1000) + 12 * 3600,
+    sub: 'mailto:abdullahjaber1452003@gmail.com',
+  })));
+  const unsigned = `${header}.${payload}`;
+  const key = await crypto.subtle.importKey('jwk', cfg.privateJwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(unsigned));
+  return { jwt: `${unsigned}.${b64urlEncode(sig)}`, publicKey: cfg.publicKey };
+}
+
+async function encryptWebPushPayload(subscription, plaintext) {
+  const uaPublic = b64urlDecode(subscription.keys.p256dh);
+  const authSecret = b64urlDecode(subscription.keys.auth);
+  const uaKey = await crypto.subtle.importKey('raw', uaPublic, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const eph = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPublic = new Uint8Array(await crypto.subtle.exportKey('raw', eph.publicKey));
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, eph.privateKey, 256));
+  const enc = new TextEncoder();
+  const keyInfo = concatBytes(enc.encode('WebPush: info'), new Uint8Array([0]), uaPublic, asPublic);
+  const prkKey = await hmacSha256(authSecret, shared);
+  const ikm = await hmacSha256(prkKey, concatBytes(keyInfo, new Uint8Array([1])));
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const prk = await hmacSha256(salt, ikm);
+  const cekInfo = concatBytes(enc.encode('Content-Encoding: aes128gcm'), new Uint8Array([0, 1]));
+  const nonceInfo = concatBytes(enc.encode('Content-Encoding: nonce'), new Uint8Array([0, 1]));
+  const cek = (await hmacSha256(prk, cekInfo)).slice(0, 16);
+  const nonce = (await hmacSha256(prk, nonceInfo)).slice(0, 12);
+  const aesKey = await crypto.subtle.importKey('raw', cek, { name: 'AES-GCM' }, false, ['encrypt']);
+  const padded = concatBytes(enc.encode(plaintext), new Uint8Array([2]));
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, tagLength: 128 }, aesKey, padded));
+  const rs = new Uint8Array(4);
+  new DataView(rs.buffer).setUint32(0, 4096);
+  return concatBytes(salt, rs, new Uint8Array([asPublic.length]), asPublic, cipher);
+}
+
+async function sendWebPush(env, subscription, payloadObj) {
+  const cfg = getVapidConfig(env);
+  if (!cfg || !subscription || !subscription.endpoint) return { ok: false, reason: 'no_config' };
+  let endpointUrl;
+  try { endpointUrl = new URL(subscription.endpoint); } catch (e) { return { ok: false, reason: 'bad_endpoint' }; }
+  if (endpointUrl.protocol !== 'https:') return { ok: false, reason: 'bad_endpoint' };
+  const vapid = await createVapidJwt(env, endpointUrl.origin);
+  if (!vapid) return { ok: false, reason: 'no_config' };
+  const body = await encryptWebPushPayload(subscription, JSON.stringify(payloadObj));
+  try {
+    const res = await fetch(subscription.endpoint, {
+      method: 'POST',
+      headers: {
+        'TTL': '86400',
+        'Urgency': 'high',
+        'Authorization': `vapid t=${vapid.jwt}, k=${vapid.publicKey}`,
+        'Content-Encoding': 'aes128gcm',
+        'Content-Type': 'application/octet-stream',
+      },
+      body,
+    });
+    if (res.status === 404 || res.status === 410) return { ok: false, gone: true, status: res.status };
+    return { ok: res.ok || res.status === 201 || res.status === 202, status: res.status };
+  } catch (e) {
+    return { ok: false, reason: 'network_error' };
+  }
+}
+
 async function createKvBackup(env, opts) {
   const manual = Boolean(opts && opts.manual);
   const entries = {};
@@ -590,6 +698,61 @@ export default {
         list.unshift(entry);
         await env.JAMIYYA_KV.put(key, JSON.stringify(list.slice(0, 100)), { expirationTtl: 14 * 86400 });
         return jsonResponse(request, env, { ok: true }, 201);
+      }
+
+      // 0b. Web Push: public VAPID key (GET /api/push/public-key)
+      if (path === '/api/push/public-key' && request.method === 'GET') {
+        const cfg = getVapidConfig(env);
+        if (!cfg) {
+          return jsonResponse(request, env, { error: 'Push notifications are not configured.' }, 503);
+        }
+        return jsonResponse(request, env, { publicKey: cfg.publicKey });
+      }
+
+      // 0c. Web Push: save a member device subscription (POST /api/push/subscribe)
+      if (path === '/api/push/subscribe' && request.method === 'POST') {
+        const rl = await checkRateLimit(env, 'push-sub', getClientIp(request), 30, 300);
+        if (!rl.allowed) {
+          return jsonResponse(request, env, { error: 'محاولات كثيرة. حاول لاحقاً.' }, 429);
+        }
+        const body = await request.json().catch(() => ({}));
+        const jamId = String(body.jamId || '').trim();
+        const memberToken = String(body.memberToken || '').trim();
+        const sub = body.subscription || {};
+        const endpoint = String(sub.endpoint || '').trim();
+        const p256dh = String((sub.keys && sub.keys.p256dh) || '').trim();
+        const auth = String((sub.keys && sub.keys.auth) || '').trim();
+        if (!/^[a-zA-Z0-9_-]{4,40}$/.test(jamId) || !memberToken || !/^https:\/\//.test(endpoint) || endpoint.length > 600) {
+          return jsonResponse(request, env, { error: 'بيانات الاشتراك غير صالحة.' }, 400);
+        }
+        let p256dhBytes, authBytes;
+        try {
+          p256dhBytes = b64urlDecode(p256dh);
+          authBytes = b64urlDecode(auth);
+        } catch (e) {
+          return jsonResponse(request, env, { error: 'مفاتيح الاشتراك غير صالحة.' }, 400);
+        }
+        if (p256dhBytes.length !== 65 || authBytes.length !== 16) {
+          return jsonResponse(request, env, { error: 'مفاتيح الاشتراك غير صالحة.' }, 400);
+        }
+        const rawJam = await env.JAMIYYA_KV.get(`jam:${jamId}`);
+        if (!rawJam) {
+          return jsonResponse(request, env, { error: 'الجمعية غير موجودة.' }, 404);
+        }
+        const record = JSON.parse(rawJam);
+        const share = (record.shares || []).find(s => s.memberToken && timingSafeEqualStr(memberToken, s.memberToken));
+        if (!share) {
+          return jsonResponse(request, env, { error: 'الرابط غير صالح.' }, 403);
+        }
+        await env.JAMIYYA_KV.put(`push:${share.memberToken}`, JSON.stringify({
+          endpoint,
+          keys: { p256dh, auth },
+          jamId,
+          shareId: share.id,
+          shareName: share.name,
+          createdAt: new Date().toISOString(),
+        }));
+        return jsonResponse(request, env, { ok: true, message: 'تم تفعيل الإشعارات على هذا الجهاز ✓' }, 201);
       }
 
       // 1. Register Account (POST /api/auth/register)
@@ -1164,6 +1327,46 @@ export default {
           message: 'تم إرسال طلب تبديل الدور إلى مدير الجمعية بانتظار موافقته.',
           jamiyya: sanitizeForMember(record, url.searchParams.get('m') || ''),
         }, 201);
+      }
+
+      // 9a. Admin: Send a Web Push notification to one member's phone (POST /api/jamiyya/:id/notify-member)
+      if (subAction === 'notify-member' && request.method === 'POST') {
+        const auth = await authorizeAdminAndCheckPlan(request, env, record);
+        if (!auth.ok) {
+          return jsonResponse(request, env, { error: auth.error, code: auth.code }, auth.status);
+        }
+        const body = await request.json().catch(() => ({}));
+        const shareId = String(body.shareId || '').trim();
+        const share = (record.shares || []).find(s => s.id === shareId);
+        if (!share) {
+          return jsonResponse(request, env, { error: 'لم يتم العثور على العضو.' }, 400);
+        }
+        const subRaw = share.memberToken ? await env.JAMIYYA_KV.get(`push:${share.memberToken}`) : null;
+        if (!subRaw) {
+          return jsonResponse(request, env, { sent: false, reason: 'not_subscribed', message: 'العضو ما فعّل الإشعارات على تليفونه بعد.' });
+        }
+        let sub;
+        try { sub = JSON.parse(subRaw); } catch (e) { sub = null; }
+        if (!sub || !sub.endpoint) {
+          return jsonResponse(request, env, { sent: false, reason: 'not_subscribed' });
+        }
+        const title = String(body.title || 'جمعيتي').trim().slice(0, 80) || 'جمعيتي';
+        const text = String(body.body || '').trim().slice(0, 300) || 'تم تسجيل دفعة جديدة في جمعيتك ✓';
+        const payload = {
+          title,
+          body: text,
+          data: {
+            url: `https://abdullahjaber1452003-maker.github.io/jamiyya/?id=${encodeURIComponent(jamId)}&m=${encodeURIComponent(share.memberToken)}`,
+          },
+        };
+        const result = await sendWebPush(env, sub, payload);
+        if (result.gone) {
+          await env.JAMIYYA_KV.delete(`push:${share.memberToken}`);
+        }
+        return jsonResponse(request, env, {
+          sent: Boolean(result.ok),
+          reason: result.ok ? null : (result.gone ? 'expired' : (result.reason || 'push_failed')),
+        });
       }
 
       // 10. Admin Update (PUT /api/jamiyya/:id)
