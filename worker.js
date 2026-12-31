@@ -695,6 +695,33 @@ export default {
         return jsonResponse(request, env, { recentCodes: rawLog ? JSON.parse(rawLog) : [] });
       }
 
+      // 5a. Super Admin: Delete Unused Activation Code
+      if (path === '/api/superadmin/delete-code' && request.method === 'POST') {
+        const owner = await verifyOwnerHeaders(request, env);
+        if (!owner || !isSuperAdminPhone(owner.phone, env)) {
+          return jsonResponse(request, env, { error: 'صلاحية خاصة بصاحب التطبيق فقط.' }, 403);
+        }
+        const body = await request.json().catch(() => ({}));
+        const code = String(body.code || '').trim().toUpperCase();
+        if (!code) {
+          return jsonResponse(request, env, { error: 'الكود غير صالح.' }, 400);
+        }
+        const rawCode = await env.JAMIYYA_KV.get(`code:${code}`);
+        if (!rawCode) {
+          return jsonResponse(request, env, { error: 'الكود غير موجود.' }, 404);
+        }
+        const codeObj = JSON.parse(rawCode);
+        if (codeObj.used) {
+          return jsonResponse(request, env, { error: 'لا يمكن حذف كود مستخدم.' }, 400);
+        }
+        await env.JAMIYYA_KV.delete(`code:${code}`);
+        const rawLog = await env.JAMIYYA_KV.get('superadmin:codes_log');
+        const log = rawLog ? JSON.parse(rawLog) : [];
+        const updatedLog = log.filter(item => item.code !== code);
+        await env.JAMIYYA_KV.put('superadmin:codes_log', JSON.stringify(updatedLog));
+        return jsonResponse(request, env, { message: 'تم حذف الكود ✓', recentCodes: updatedLog });
+      }
+
       // 5b. Super Admin: Full Overview (Users + Stats + Codes)
       if (path === '/api/superadmin/overview' && request.method === 'GET') {
         const owner = await verifyOwnerHeaders(request, env);

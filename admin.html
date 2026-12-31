@@ -159,10 +159,16 @@
             <button type="button" data-filter="expired" class="u-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">منتهي</button>
             <button type="button" data-filter="lifetime_pro" class="u-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">Pro دائم</button>
           </div>
-          <div class="relative w-full md:w-64">
-            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2"></i>
-            <input id="searchUsers" type="text" placeholder="بحث بالاسم أو الرقم..."
-              class="w-full pr-9 pl-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <div class="flex items-center gap-2 w-full md:w-auto">
+            <button id="btnExportUsers" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold shrink-0 transition">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>تصدير CSV</span>
+            </button>
+            <div class="relative flex-1 md:w-64">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2"></i>
+              <input id="searchUsers" type="text" placeholder="بحث بالاسم أو الرقم..."
+                class="w-full pr-9 pl-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
           </div>
         </div>
 
@@ -370,6 +376,7 @@
                 <div class="flex items-center gap-3 text-xs text-slate-400 flex-wrap">
                   <span class="num-font" dir="ltr">${escapeHtml(u.phone)}</span>
                   <span>• الجمعيات: <strong class="text-slate-200 num-font">${u.jamiyyaCount || 0}</strong></span>
+                  <span>• انضم: <strong class="text-slate-200 num-font">${formatDate(u.createdAt)}</strong></span>
                   <span>• ${daysTxt}</span>
                   <span>• ينتهي: <strong class="text-slate-200 num-font">${expTxt}</strong></span>
                 </div>
@@ -413,7 +420,8 @@
             <div class="flex items-center gap-1.5 shrink-0">
               ${c.used
                 ? '<span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-400">مُستخدم</span>'
-                : `<button type="button" data-copy-code="${escapeHtml(c.code)}" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 text-xs font-bold">نسخ</button>`
+                : `<button type="button" data-copy-code="${escapeHtml(c.code)}" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 text-xs font-bold">نسخ</button>
+                   <button type="button" data-delete-code="${escapeHtml(c.code)}" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-bold" title="حذف الكود غير المستخدم">حذف</button>`
               }
             </div>
           </div>
@@ -583,6 +591,55 @@
       document.getElementById('codesList').addEventListener('click', (e) => {
         const btn = e.target.closest('[data-copy-code]');
         if (btn) copyText(btn.dataset.copyCode, `تم نسخ الكود: ${btn.dataset.copyCode}`);
+      });
+
+      document.getElementById('btnExportUsers').addEventListener('click', () => {
+        const rows = [['الاسم', 'الهاتف', 'تاريخ التسجيل', 'عدد الجمعيات', 'الباقة', 'تاريخ الانتهاء', 'الأيام المتبقية']];
+        state.users.forEach(u => {
+          const sub = u.subscription || {};
+          const pm = planMeta(u);
+          rows.push([
+            u.name || '',
+            u.phone || '',
+            formatDate(u.createdAt),
+            String(u.jamiyyaCount || 0),
+            pm.label,
+            sub.expiresAt ? formatDate(sub.expiresAt) : '',
+            sub.daysLeft != null ? String(sub.daysLeft) : ''
+          ]);
+        });
+        const csv = '\uFEFF' + rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `jamiyya-users-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`تم تصدير ${state.users.length} مستخدم ✓`);
+      });
+
+      document.getElementById('codesList').addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-delete-code]');
+        if (!btn) return;
+        const code = btn.dataset.deleteCode;
+        if (!window.confirm(`حذف الكود غير المستخدم ${code}؟`)) return;
+        try {
+          const res = await fetch(`${API_BASE_URL}/api/superadmin/delete-code`, {
+            method: 'POST',
+            headers: authHeaders(),
+            body: JSON.stringify({ code })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'تعذر حذف الكود');
+          state.codes = data.recentCodes || state.codes.filter(c => c.code !== code);
+          renderCodes();
+          showToast(data.message || 'تم حذف الكود ✓');
+        } catch (err) {
+          showToast(err.message);
+        }
       });
 
       // Restore session

@@ -7,6 +7,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="theme-color" content="#059669" />
   <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin />
+  <link rel="preconnect" href="https://unpkg.com" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <title>جمعيتي — إدارة الجمعيات الشهرية</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -203,7 +207,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v6.0</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v6.2</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -278,6 +282,24 @@
 
   <!-- Main Container (Phone: full width | iPad: spacious | iMac: wide 2-column dashboard) -->
   <main class="w-full max-w-6xl mx-auto px-3 sm:px-5 lg:px-8 pt-3 sm:pt-5 space-y-4">
+
+    <!-- Paid vs Remaining Summary (top of every jamiyya) -->
+    <section id="jamiyyaSummaryBar" class="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-xs grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <div class="min-w-0">
+        <div id="sumPaidLabel" class="text-[11px] font-bold text-emerald-700">المدفوع في الجمعية</div>
+        <div id="sumPaidVal" class="text-lg sm:text-xl font-extrabold text-emerald-700 num-font truncate">—</div>
+      </div>
+      <div class="min-w-0">
+        <div id="sumRemLabel" class="text-[11px] font-bold text-amber-700">المتبقي في الجمعية</div>
+        <div id="sumRemVal" class="text-lg sm:text-xl font-extrabold text-amber-600 num-font truncate">—</div>
+      </div>
+      <div class="col-span-2 flex items-center gap-2.5 min-w-0">
+        <div class="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200/60">
+          <div id="sumProgressBar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width:0%"></div>
+        </div>
+        <span id="sumProgressPct" class="text-xs font-extrabold text-slate-600 num-font shrink-0">0%</span>
+      </div>
+    </section>
 
     <!-- Admin Pending Swap Requests Alert -->
     <section id="adminRequestsPanel" class="hidden bg-amber-50/90 border border-amber-300 rounded-2xl p-4 shadow-xs space-y-3 animate-fade">
@@ -1094,8 +1116,9 @@
   </div>
 
   <!-- Toast Notification -->
-  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 max-w-[92vw] text-center">
-    <span id="toastText"></span>
+  <div id="toast" class="hidden fixed bottom-20 sm:bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 border border-slate-700 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-3 max-w-[94vw] text-right">
+    <span id="toastText" class="leading-snug"></span>
+    <button id="btnToastUndo" type="button" class="hidden px-2.5 py-1 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shrink-0 transition">تراجع ↩</button>
   </div>
 
   <script>
@@ -1319,25 +1342,48 @@
         return jam;
       }
 
+      let lastSyncFailed = false;
+      function setSyncBadge(text, cls) {
+        const sb = document.getElementById('syncModeBadge');
+        if (!sb) return;
+        sb.textContent = text;
+        sb.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full ' + cls;
+      }
       async function syncActiveJamiyyaToCloud() {
         saveLocalState();
-        if (!isOnlineMode() || state.memberViewMode) return;
+        if (!isOnlineMode() || state.memberViewMode) { lastSyncFailed = false; return; }
         const jam = getActiveJamiyya();
         const owner = getOwnerAccount();
         const pin = getSavedPins()[jam.id];
         if (!pin && !owner) return;
+        setSyncBadge('جارٍ الحفظ...', 'bg-sky-100 text-sky-800');
         try {
-          const sb=document.getElementById('syncModeBadge'); if(sb)sb.textContent='\u062c\u0627\u0631\u064a \u0627\u0644\u062d\u0641\u0638...'; const res = await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(jam.id)}`, { method: 'PUT', headers: getAuthHeaders(jam.id), body: JSON.stringify(jam) }); if(res.status===404 && owner && !jam.id.startsWith('jam_sample')){ const cr=await fetch(`${API_BASE_URL}/api/jamiyya`,{method:'POST',headers:getAuthHeaders(),body:JSON.stringify({...jam,adminPin:owner.pin})}); const cd=await cr.json(); if(cr.ok && cd.jamiyya){ jam.id=cd.jamiyya.id; state.activeJamiyyaId=jam.id; saveAdminPin(jam.id,owner.pin); saveLocalState(); } } if(res.ok && sb){ sb.textContent='\u062a\u0645 \u0627\u0644\u062d\u0641\u0638 \u2713'; setTimeout(()=>{ if(sb && isOnlineMode()) sb.textContent='\u0645\u062a\u0635\u0644 \u0623\u0648\u0646\u0644\u0627\u064a\u0646'; }, 1800); }
-          if (res.status === 402) {
-            const owner = getOwnerAccount();
-            if (owner) {
-              owner.subscription = { plan: 'expired', isPro: false, isSuperAdmin: false, daysLeft: 0 };
-              saveOwnerAccount(owner);
+          const res = await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(jam.id)}`, { method: 'PUT', headers: getAuthHeaders(jam.id), body: JSON.stringify(jam) });
+          if (res.status === 404 && owner && !jam.id.startsWith('jam_sample')) {
+            const cr = await fetch(`${API_BASE_URL}/api/jamiyya`, { method: 'POST', headers: getAuthHeaders(), body: JSON.stringify({ ...jam, adminPin: owner.pin }) });
+            const cd = await cr.json();
+            if (cr.ok && cd.jamiyya) { jam.id = cd.jamiyya.id; state.activeJamiyyaId = jam.id; saveAdminPin(jam.id, owner.pin); saveLocalState(); }
+          }
+          if (res.ok) {
+            lastSyncFailed = false;
+            setSyncBadge('تم الحفظ ✓', 'bg-emerald-100 text-emerald-800');
+            setTimeout(() => { if (isOnlineMode() && !lastSyncFailed) setSyncBadge('متصل أونلاين', 'bg-emerald-100 text-emerald-800'); }, 1800);
+          } else if (res.status === 402) {
+            lastSyncFailed = false;
+            const ownerAcc = getOwnerAccount();
+            if (ownerAcc) {
+              ownerAcc.subscription = { plan: 'expired', isPro: false, isSuperAdmin: false, daysLeft: 0 };
+              saveOwnerAccount(ownerAcc);
               renderAll(false);
             }
             showToast('انتهت الفترة التجريبية — جدّد باقة Pro ($3/شهر) لحفظ التعديلات');
+          } else {
+            lastSyncFailed = true;
+            setSyncBadge('تعذر الحفظ — إعادة المحاولة', 'bg-amber-100 text-amber-800 cursor-pointer');
           }
         } catch (e) {
+          lastSyncFailed = true;
+          setSyncBadge('غير متصل — حفظ محلي (إعادة المحاولة)', 'bg-amber-100 text-amber-800 cursor-pointer');
           showToast('تم الحفظ محلياً — تعذر الاتصال بالسحابة حالياً');
         }
       }
@@ -1628,12 +1674,33 @@
           .replace(/"/g, '&quot;');
       }
 
-      function showToast(msg) {
+      let toastUndoFn = null;
+      function showToast(msg, onUndo) {
         const toast = document.getElementById('toast');
+        const undoBtn = document.getElementById('btnToastUndo');
         document.getElementById('toastText').textContent = msg;
+        toastUndoFn = typeof onUndo === 'function' ? onUndo : null;
+        if (undoBtn) {
+          undoBtn.classList.toggle('hidden', !toastUndoFn);
+        }
         toast.classList.remove('hidden');
         if (toastTimer) clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toast.classList.add('hidden'), 3000);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+          toastUndoFn = null;
+          if (undoBtn) undoBtn.classList.add('hidden');
+        }, toastUndoFn ? 6000 : 3000);
+      }
+      const _undoToastBtn = document.getElementById('btnToastUndo');
+      if (_undoToastBtn) {
+        _undoToastBtn.addEventListener('click', () => {
+          const fn = toastUndoFn;
+          toastUndoFn = null;
+          _undoToastBtn.classList.add('hidden');
+          document.getElementById('toast').classList.add('hidden');
+          if (toastTimer) clearTimeout(toastTimer);
+          if (typeof fn === 'function') fn();
+        });
       }
 
       function openConfirm(title, message, okText, okClass, onConfirm) {
@@ -1697,8 +1764,16 @@
         if (accLabel) accLabel.textContent = accText;
         if (accLabelMob) accLabelMob.textContent = accText;
         if (isOnlineMode()) {
-          badge.textContent = 'متصل أونلاين';
-          badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+          if (!navigator.onLine) {
+            badge.textContent = 'غير متصل — حفظ محلي';
+            badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700';
+          } else if (lastSyncFailed) {
+            badge.textContent = 'تعذر الحفظ — إعادة المحاولة';
+            badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 cursor-pointer';
+          } else {
+            badge.textContent = 'متصل أونلاين';
+            badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+          }
         } else {
           badge.textContent = 'تجريبي محلي';
           badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
@@ -1789,6 +1864,7 @@
         renderSchedule(jam, totalMonths, totalShares * jam.shareAmount);
         renderMembers(jam, totalMonths); renderBalanceAlert(jam, totalMonths);
         renderPersonalMemberCard(jam, totalMonths);
+        renderJamiyyaSummary(jam, totalMonths);
         renderPublicCarousel();
 
         if (window.lucide) {
@@ -2060,6 +2136,38 @@
         } else {
           histCard.classList.add('hidden');
         }
+      }
+
+      function renderJamiyyaSummary(jam, totalMonths) {
+        const paidEl = document.getElementById('sumPaidVal');
+        if (!paidEl) return;
+        const viewerShareId = state.viewerShareId || jam.viewerShareId;
+        const viewerShare = viewerShareId ? jam.shares.find(s => s.id === viewerShareId) : null;
+        let paid = 0;
+        let due = 0;
+        if (viewerShare) {
+          for (let m = 0; m < totalMonths; m++) {
+            const p = getPaymentInfo(jam, m, viewerShare);
+            paid += p.paidAmount; due += p.due;
+          }
+        } else {
+          jam.shares.forEach(s => {
+            for (let m = 0; m < totalMonths; m++) {
+              const p = getPaymentInfo(jam, m, s);
+              paid += p.paidAmount; due += p.due;
+            }
+          });
+        }
+        paid = Math.round(paid * 100) / 100;
+        due = Math.round(due * 100) / 100;
+        const rem = Math.max(0, Math.round((due - paid) * 100) / 100);
+        const pct = due > 0 ? Math.max(0, Math.min(100, Math.round((paid / due) * 100))) : 0;
+        document.getElementById('sumPaidLabel').textContent = viewerShare ? ('دفعت إجمالاً — ' + viewerShare.name) : 'المدفوع في الجمعية كاملة';
+        document.getElementById('sumRemLabel').textContent = viewerShare ? 'متبقي عليك' : 'المتبقي في الجمعية كاملة';
+        paidEl.textContent = formatMoney(paid, jam.currency);
+        document.getElementById('sumRemVal').textContent = rem > 0 ? formatMoney(rem, jam.currency) : 'مكتمل ✓';
+        document.getElementById('sumProgressBar').style.width = pct + '%';
+        document.getElementById('sumProgressPct').textContent = pct + '%';
       }
 
       function renderPersonalMemberCard(jam, totalMonths) {
@@ -2487,8 +2595,15 @@
       document.getElementById('btnPayoutReset').addEventListener('click', () => {
         if (!guardProWrite()) return;
         const jam = getActiveJamiyya();
+        const prevPayoutsSnap = JSON.parse(JSON.stringify(jam.payouts || {}));
+        const prevPayoutNotifsSnap = JSON.parse(JSON.stringify(jam.notifications || []));
         delete jam.payouts[jam.activeMonthIndex];
-        showToast('تم تصفير تسليم القبض لهذا الشهر');
+        showToast('تم تصفير تسليم القبض لهذا الشهر', () => {
+          jam.payouts = prevPayoutsSnap;
+          jam.notifications = prevPayoutNotifsSnap;
+          showToast('تم التراجع عن تصفير تسليم القبض ✓');
+          renderAll(true);
+        });
         closeModal('modalPayout');
         renderAll(true);
       });
@@ -2500,10 +2615,19 @@
         const idx = parseInt(btn.dataset.delPayoutLog, 10);
         const cur = jam.payouts[mIdx];
         if (cur && typeof cur === 'object' && Array.isArray(cur.log)) {
+          const prevPayoutsSnap = JSON.parse(JSON.stringify(jam.payouts || {}));
+          const prevPayoutNotifsSnap = JSON.parse(JSON.stringify(jam.notifications || []));
+          const undoDelPayoutLog = () => {
+            jam.payouts = prevPayoutsSnap;
+            jam.notifications = prevPayoutNotifsSnap;
+            showToast('تم التراجع عن حذف دفعة التسليم ✓');
+            renderAll(true);
+            openPayoutModal();
+          };
           cur.log.splice(idx, 1);
           cur.deliveredAmount = Math.round(cur.log.reduce((a, b) => a + Number(b.amount || 0), 0) * 100) / 100;
           if (cur.deliveredAmount <= 0 && cur.log.length === 0) delete jam.payouts[mIdx];
-          showToast('تم حذف دفعة التسليم');
+          showToast('تم حذف دفعة التسليم', undoDelPayoutLog);
           renderAll(true);
           openPayoutModal();
         }
@@ -2519,6 +2643,14 @@
           const mIdx = jam.activeMonthIndex;
           const amt = Math.round((parseFloat(document.getElementById('payoutModalAmount').value) || 0) * 100) / 100;
           if (amt <= 0) { showToast('يرجى إدخال مبلغ صحيح أكبر من 0', 'error'); return; }
+          const prevPayoutsSnap = JSON.parse(JSON.stringify(jam.payouts || {}));
+          const prevPayoutNotifsSnap = JSON.parse(JSON.stringify(jam.notifications || []));
+          const undoPayoutFn = () => {
+            jam.payouts = prevPayoutsSnap;
+            jam.notifications = prevPayoutNotifsSnap;
+            showToast('تم التراجع عن تسليم القبض وإرجاع الحساب ✓');
+            renderAll(true);
+          };
           const note = document.getElementById('payoutModalNote').value.trim();
           const prev = getPayoutInfo(jam, mIdx);
           const log = [...prev.log, { amount: amt, note, date: new Date().toISOString().slice(0, 10) }];
@@ -2526,7 +2658,7 @@
           jam.payouts[mIdx] = { deliveredAmount: newDel, log };
           const isNowFull = prev.pot > 0 ? newDel >= prev.pot - 0.01 : newDel > 0;
           pushJamNotification(jam, 'payout', isNowFull ? `تم استكمال تسليم قبض الشهر ${mIdx + 1} (${formatMoney(newDel, jam.currency)}) ✓` : `تسليم جزئي للقبض (الشهر ${mIdx + 1}): ${formatMoney(amt, jam.currency)} — إجمالي المسلّم ${formatMoney(newDel, jam.currency)}`, false);
-          showToast(isNowFull ? 'مبارك! تم تسليم كامل القبض ✓' : `تم تسجيل تسليم جزئي: ${formatMoney(amt, jam.currency)} ✓`);
+          showToast(isNowFull ? 'مبارك! تم تسليم كامل القبض ✓' : `تم تسجيل تسليم جزئي: ${formatMoney(amt, jam.currency)} ✓`, undoPayoutFn);
           closeModal('modalPayout');
           renderAll(true);
         } finally {
@@ -2627,6 +2759,17 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
         if (!share) return;
         let left = Math.round(Number(amount) * 100) / 100;
         if (left <= 0) return;
+        const prevPaymentsSnap = JSON.parse(JSON.stringify(jam.payments || {}));
+        const prevPayNotifsSnap = JSON.parse(JSON.stringify(jam.notifications || []));
+        const undoPaymentFn = () => {
+          jam.payments = prevPaymentsSnap;
+          jam.notifications = prevPayNotifsSnap;
+          showToast('تم التراجع عن الدفعة وإرجاع الحساب ✓');
+          renderAll(true);
+          if (!document.getElementById('modalPayment').classList.contains('hidden')) {
+            openPaymentModal(shareId);
+          }
+        };
         const todayStr = new Date().toISOString().slice(0, 10);
         const pushToMonth = (targetM, amt, logNote) => {
           const k = `${targetM}_${share.id}`;
@@ -2670,20 +2813,31 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
             left = Math.round((left - take) * 100) / 100;
           }
         }
+        let totalPaidAll = 0;
+        let totalDueAll = 0;
+        for (let mm = 0; mm < totalMonths; mm++) {
+          const pp = getPaymentInfo(jam, mm, share);
+          totalPaidAll += pp.paidAmount;
+          totalDueAll += pp.due;
+        }
+        totalPaidAll = Math.round(totalPaidAll * 100) / 100;
+        totalDueAll = Math.round(totalDueAll * 100) / 100;
+        const totalRemAll = Math.max(0, Math.round((totalDueAll - totalPaidAll) * 100) / 100);
+        const paidSummary = `صار مجموع مدفوعاته ${formatMoney(totalPaidAll, jam.currency)} من ${formatMoney(totalDueAll, jam.currency)} — المتبقي عليه ${formatMoney(totalRemAll, jam.currency)}`;
         if (carried.length > 0) {
           const parts = carried.map(c => `${formatMoney(c.amount, jam.currency)} للشهر ${c.month}`).join('، ');
-          const msg = curApplied > 0
+          const msg = (curApplied > 0
             ? `تم سداد ${formatMoney(curApplied, jam.currency)} لـ ${share.name} (الشهر ${mIdx + 1}) وترحيل ${parts} ✓`
-            : `الشهر ${mIdx + 1} مكتمل — تم ترحيل ${parts} لـ ${share.name} ✓`;
+            : `الشهر ${mIdx + 1} مكتمل — تم ترحيل ${parts} لـ ${share.name} ✓`) + ' • ' + paidSummary;
           pushJamNotification(jam, 'payment', msg, false);
-          showToast(finalOverpaid > 0 ? `${msg} • مدفوع زيادة +${formatMoney(finalOverpaid, jam.currency)}` : msg);
+          showToast(finalOverpaid > 0 ? `${msg} • مدفوع زيادة +${formatMoney(finalOverpaid, jam.currency)}` : msg, undoPaymentFn);
         } else if (finalOverpaid > 0) {
-          const msg = `تم تسجيل ${formatMoney(curApplied, jam.currency)} لـ ${share.name} • مدفوع زيادة +${formatMoney(finalOverpaid, jam.currency)}`;
+          const msg = `تم تسجيل ${formatMoney(curApplied, jam.currency)} لـ ${share.name} • مدفوع زيادة +${formatMoney(finalOverpaid, jam.currency)} • ${paidSummary}`;
           pushJamNotification(jam, 'payment', msg, false);
-          showToast(msg);
+          showToast(msg, undoPaymentFn);
         } else {
-          pushJamNotification(jam, 'payment', `تم تسجيل دفعة ${formatMoney(curApplied, jam.currency)} لـ ${share.name} (الشهر ${mIdx + 1})`, false);
-          showToast(`تم تسجيل دفعة ${formatMoney(curApplied, jam.currency)} لـ ${share.name} ✓`);
+          pushJamNotification(jam, 'payment', `تم تسجيل دفعة ${formatMoney(curApplied, jam.currency)} لـ ${share.name} (الشهر ${mIdx + 1}) • ${paidSummary}`, false);
+          showToast(`تم تسجيل دفعة ${formatMoney(curApplied, jam.currency)} لـ ${share.name} ✓`, undoPaymentFn);
         }
         renderAll(true);
         openPaymentModal(shareId);
@@ -2759,10 +2913,19 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
         const key = `${jam.activeMonthIndex}_${shareId}`;
         const raw = jam.payments[key];
         if (raw && typeof raw === 'object' && Array.isArray(raw.logs)) {
+          const prevPaymentsSnap = JSON.parse(JSON.stringify(jam.payments || {}));
+          const prevPayNotifsSnap = JSON.parse(JSON.stringify(jam.notifications || []));
+          const undoDelLog = () => {
+            jam.payments = prevPaymentsSnap;
+            jam.notifications = prevPayNotifsSnap;
+            showToast('تم التراجع عن حذف الدفعة ✓');
+            renderAll(true);
+            openPaymentModal(shareId);
+          };
           raw.logs = raw.logs.filter(l => l.id !== logId);
           raw.paidAmount = Math.round(raw.logs.reduce((acc, l) => acc + Number(l.amount || 0), 0) * 100) / 100;
           if (raw.logs.length === 0) delete jam.payments[key];
-          showToast('تم حذف الدفعة من السجل');
+          showToast('تم حذف الدفعة من السجل', undoDelLog);
           renderAll(true);
           openPaymentModal(shareId);
         }
@@ -2772,8 +2935,16 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
         const shareId = document.getElementById('payModalShareId').value;
         const jam = getActiveJamiyya();
         const key = `${jam.activeMonthIndex}_${shareId}`;
+        const prevPaymentsSnap = JSON.parse(JSON.stringify(jam.payments || {}));
+        const prevPayNotifsSnap = JSON.parse(JSON.stringify(jam.notifications || []));
         delete jam.payments[key];
-        showToast('تم تصفير دفعات هذا الشهر للمشترك');
+        showToast('تم تصفير دفعات هذا الشهر للمشترك', () => {
+          jam.payments = prevPaymentsSnap;
+          jam.notifications = prevPayNotifsSnap;
+          showToast('تم التراجع عن تصفير الدفعات ✓');
+          renderAll(true);
+          if (!document.getElementById('modalPayment').classList.contains('hidden')) openPaymentModal(shareId);
+        });
         renderAll(true);
         openPaymentModal(shareId);
       });
@@ -3092,8 +3263,19 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
             'حذف',
             'bg-rose-600 hover:bg-rose-700',
             () => {
+              const prevShares = JSON.parse(JSON.stringify(jam.shares));
+              const prevPayments = JSON.parse(JSON.stringify(jam.payments || {}));
+              const prevPayouts = JSON.parse(JSON.stringify(jam.payouts || {}));
+              const prevNotifs = JSON.parse(JSON.stringify(jam.notifications || []));
               jam.shares = jam.shares.filter(s => s.id !== share.id);
-              showToast('تم حذف السهم');
+              showToast('تم حذف السهم', () => {
+                jam.shares = prevShares;
+                jam.payments = prevPayments;
+                jam.payouts = prevPayouts;
+                jam.notifications = prevNotifs;
+                showToast('تم التراجع عن حذف السهم ✓');
+                renderAll(true);
+              });
               renderAll(true);
             }
           );
@@ -3172,9 +3354,35 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
           try {
             const parsed = JSON.parse(reader.result);
             if (parsed && Array.isArray(parsed.jamiyyas) && parsed.jamiyyas.length > 0) {
-              state = parsed;
-              showToast('تم استيراد البيانات بنجاح!');
-              renderAll(false);
+              const jamCount = parsed.jamiyyas.length;
+              const shareCount = parsed.jamiyyas.reduce((a, j) => a + (Array.isArray(j.shares) ? j.shares.length : 0), 0);
+              const paymentCount = parsed.jamiyyas.reduce((a, j) => a + Object.keys(j.payments || {}).length, 0);
+              openConfirm(
+                'استيراد نسخة احتياطية',
+                `الملف يحتوي ${jamCount} جمعية و${shareCount} مشترك و${paymentCount} سجل دفعات. سيتم استبدال البيانات الحالية بالكامل، وسيتم تنزيل نسخة احتياطية من بياناتك الحالية تلقائياً قبل الاستيراد.`,
+                'تنزيل نسخة ثم استيراد',
+                'bg-emerald-600 hover:bg-emerald-700',
+                () => {
+                  try {
+                    const prevBlob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+                    const prevUrl = URL.createObjectURL(prevBlob);
+                    const a = document.createElement('a');
+                    a.href = prevUrl;
+                    a.download = `jamiyya-auto-backup-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(prevUrl);
+                  } catch (err) {}
+                  state = parsed;
+                  if (!parsed.activeJamiyyaId || !parsed.jamiyyas.some(j => j.id === parsed.activeJamiyyaId)) {
+                    state.activeJamiyyaId = parsed.jamiyyas[0].id;
+                  }
+                  state.memberViewMode = false;
+                  showToast('تم استيراد البيانات بنجاح ✓');
+                  renderAll(false);
+                }
+              );
             } else {
               showToast('الملف غير صالح');
             }
@@ -3198,9 +3406,16 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
           'حذف نهائي',
           'bg-rose-600 hover:bg-rose-700',
           () => {
+            const prevJamiyyas = JSON.parse(JSON.stringify(state.jamiyyas));
+            const prevActiveId = state.activeJamiyyaId;
             state.jamiyyas = state.jamiyyas.filter(j => j.id !== jam.id);
             state.activeJamiyyaId = state.jamiyyas[0].id;
-            showToast('تم حذف الجمعية');
+            showToast('تم حذف الجمعية', () => {
+              state.jamiyyas = prevJamiyyas;
+              state.activeJamiyyaId = prevActiveId;
+              showToast('تم التراجع عن حذف الجمعية ✓');
+              renderAll(false);
+            });
             renderAll(false);
           }
         );
@@ -3655,37 +3870,101 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       }
 
-      // Live Background Check every 45s for new swap requests / updates (Online Mode)
+      // Live cloud refresh (faster cross-device updates) + auto-sync on reconnect
       let pollTimer = null;
-      function startLivePolling() {
-        if (pollTimer) clearInterval(pollTimer);
-        if (!isOnlineMode()) return;
-        pollTimer = setInterval(async () => {
-          if (document.hidden) return;
-          const jam = getActiveJamiyya();
-          if (!jam || !jam.id || jam.id.startsWith('jam_sample')) return;
-          try {
-            const prevPending = (jam.swapRequests || []).filter(r => r.status === 'pending').length;
-            const res = await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(jam.id)}`);
-            if (!res.ok) return;
-            const data = await res.json();
-            if (!data.jamiyya) return;
-            const newPending = (data.jamiyya.swapRequests || []).filter(r => r.status === 'pending').length;
-            if (newPending > prevPending && !state.memberViewMode) {
-              const latest = (data.jamiyya.swapRequests || []).find(r => r.status === 'pending');
+      let isPullingCloud = false;
+      async function pullActiveJamiyyaFromCloud(silent) {
+        if (!isOnlineMode() || isPullingCloud) return;
+        if (document.hidden) return;
+        const jam = getActiveJamiyya();
+        if (!jam || !jam.id || jam.id.startsWith('jam_sample')) return;
+        if (['modalPayment', 'modalPayout', 'modalShare', 'modalConfirm', 'modalAdminAuth'].some(id => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); })) return;
+        if (lastSyncFailed) return;
+        const isMember = Boolean(state.memberViewMode);
+        isPullingCloud = true;
+        try {
+          let res;
+          if (!isMember && (getSavedPins()[jam.id] || getOwnerAccount())) {
+            res = await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(jam.id)}/admin-auth`, {
+              method: 'POST',
+              headers: getAuthHeaders(jam.id),
+              body: JSON.stringify({ adminPin: getSavedPins()[jam.id] || '' })
+            });
+          } else {
+            res = await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(jam.id)}`);
+          }
+          if (!res.ok) return;
+          const data = await res.json();
+          if (!data.jamiyya) return;
+          const server = data.jamiyya;
+          const prevPending = (jam.swapRequests || []).filter(r => r.status === 'pending').length;
+          const newPending = (server.swapRequests || []).filter(r => r.status === 'pending').length;
+          if (!isMember && !server.isMemberOnly) {
+            const withFlags = { ...server, isMemberOnly: false, viewerShareId: state.viewerShareId || null };
+            const localKey = JSON.stringify([jam.shares, jam.payments, jam.payouts, (jam.notifications || []).map(n => n.id), (jam.swapRequests || []).map(r => [r.id, r.status])]);
+            const serverKey = JSON.stringify([withFlags.shares, withFlags.payments, withFlags.payouts, (withFlags.notifications || []).map(n => n.id), (withFlags.swapRequests || []).map(r => [r.id, r.status])]);
+            if (localKey === serverKey) return;
+            const idx = state.jamiyyas.findIndex(j => j.id === withFlags.id);
+            if (idx >= 0) state.jamiyyas[idx] = withFlags; else state.jamiyyas.unshift(withFlags);
+          } else {
+            const localKey = JSON.stringify([jam.shares && jam.shares.map(s => [s.id, s.name, s.ratio, s.turnIndex, s.payPlan]), jam.payments, jam.payouts, (jam.notifications || []).map(n => n.id), (jam.swapRequests || []).map(r => [r.id, r.status])]);
+            const serverKey = JSON.stringify([(server.shares || []).map(s => [s.id, s.name, s.ratio, s.turnIndex, s.payPlan || 'monthly']), server.payments, server.payouts, (server.notifications || []).map(n => n.id), (server.swapRequests || []).map(r => [r.id, r.status])]);
+            if (localKey === serverKey) return;
+            jam.payments = server.payments || jam.payments;
+            jam.payouts = server.payouts || jam.payouts;
+            jam.notifications = server.notifications || jam.notifications;
+            jam.swapRequests = server.swapRequests || jam.swapRequests;
+            jam.shares = (jam.shares || []).map(s => {
+              const ns = (server.shares || []).find(x => x.id === s.id);
+              return ns ? { ...s, name: ns.name, ratio: ns.ratio, turnIndex: ns.turnIndex, payPlan: ns.payPlan || s.payPlan } : s;
+            });
+            jam.activeMonthIndex = server.activeMonthIndex || jam.activeMonthIndex;
+            if (server.name) jam.name = server.name;
+          }
+          if (!silent) {
+            if (newPending > prevPending && !isMember) {
+              const latest = (server.swapRequests || []).find(r => r.status === 'pending');
               const msg = latest
                 ? `طلب تبديل دور جديد من ${latest.requesterName} (الشهر ${Number(latest.fromMonth) + 1} ← الشهر ${Number(latest.toMonth) + 1})`
                 : 'وصلك طلب تبديل دور جديد!';
               sendDeviceNotification('جمعيتي — طلب جديد 🔔', msg);
               showToast(msg);
-              // Merge swapRequests & notifications without overwriting admin phone numbers
-              jam.swapRequests = data.jamiyya.swapRequests || jam.swapRequests;
-              jam.notifications = data.jamiyya.notifications || jam.notifications;
-              renderAll(false);
+            } else {
+              showToast('تم تحديث بيانات الجمعية من السحابة ✓');
             }
-          } catch (e) {}
-        }, 45000);
+          }
+          renderAll(false);
+        } catch (e) {} finally {
+          isPullingCloud = false;
+        }
       }
+      function startLivePolling() {
+        if (pollTimer) clearInterval(pollTimer);
+        if (!isOnlineMode()) return;
+        pollTimer = setInterval(() => { if (!document.hidden) pullActiveJamiyyaFromCloud(false); }, 20000);
+      }
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) pullActiveJamiyyaFromCloud(false);
+      });
+      const _syncBadgeEl = document.getElementById('syncModeBadge');
+      if (_syncBadgeEl) {
+        _syncBadgeEl.title = 'اضغط لإعادة المزامنة';
+        _syncBadgeEl.addEventListener('click', () => {
+          if (!isOnlineMode() || state.memberViewMode) return;
+          if (!navigator.onLine) { showToast('لا يوجد اتصال بالإنترنت حالياً — بياناتك محفوظة على الجهاز'); return; }
+          lastSyncFailed = false;
+          syncActiveJamiyyaToCloud().then(() => { if (!lastSyncFailed) showToast('تمت المزامنة مع السحابة ✓'); });
+        });
+      }
+      window.addEventListener('online', () => {
+        if (isOnlineMode() && !state.memberViewMode) {
+          showToast('عاد الاتصال — جارٍ المزامنة ✓');
+          syncActiveJamiyyaToCloud();
+        }
+      });
+      window.addEventListener('offline', () => {
+        setSyncBadge('غير متصل — حفظ محلي', 'bg-slate-200 text-slate-700');
+      });
 
       // Pro Dark / Light Theme Persistence (Default: Pro Dark Mode — Design 2)
       const THEME_KEY = 'jamiyya_theme_v4';
