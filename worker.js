@@ -1331,6 +1331,79 @@ export default {
         }, 201);
       }
 
+      // 9b. Member: "I sent the Whish transfer" → records a pending payment for admin review
+      if (subAction === 'whish-claim' && request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const token = String(url.searchParams.get('m') || body.m || '').trim();
+        const shareId = String(body.shareId || '').trim();
+        const share = (record.shares || []).find(s => s.id === shareId);
+        if (!token || !share || !share.memberToken || !timingSafeEqualStr(token, String(share.memberToken))) {
+          return jsonResponse(request, env, { error: 'رابط العضو غير صالح.' }, 403);
+        }
+        if (!String(record.whishNumber || '').trim()) {
+          return jsonResponse(request, env, { error: 'الدفع عبر Whish غير مفعّل في هذه الجمعية.' }, 400);
+        }
+        const rl = await checkRateLimit(env, 'whish-claim', `${getClientIp(request)}:${jamId}`, 5, 600);
+        if (!rl.allowed) {
+          return jsonResponse(request, env, { error: 'تم إرسال عدة طلبات مؤخراً. حاول بعد قليل.' }, 429);
+        }
+        const totalShares = Math.round((record.shares || []).reduce((a, s) => a + Number(s.ratio || 1), 0) * 100) / 100;
+        const maxTurn = (record.shares || []).reduce((m, s) => Math.max(m, Number(s.turnIndex || 0)), 0);
+        const totalMonths = Math.max(1, Math.ceil(totalShares), maxTurn + 1);
+        const mIdx = Math.min(totalMonths - 1, Math.max(0, Number(record.activeMonthIndex) || 0));
+        const fr = Math.round((totalShares - Math.floor(totalShares)) * 100) / 100;
+        const cf = (fr > 0 && fr < 1 && mIdx === totalMonths - 1) ? fr : 1;
+        const due = Math.round(Number(share.ratio || 1) * Number(record.shareAmount || 0) * cf * 100) / 100;
+        const key = `${mIdx}_${share.id}`;
+        const raw = (record.payments || {})[key];
+        let paid = 0;
+        let logs = [];
+        if (raw === true) {
+          paid = due;
+        } else if (raw && typeof raw === 'object') {
+          paid = Math.round(Number(raw.paidAmount || 0) * 100) / 100;
+          logs = Array.isArray(raw.logs) ? raw.logs.slice() : [];
+        }
+        const remaining = Math.max(0, Math.round((due - paid) * 100) / 100);
+        if (remaining <= 0.01) {
+          return jsonResponse(request, env, { error: 'ما في مبلغ متبقي عليك هذا الشهر.' }, 400);
+        }
+        if (logs.some(l => l && l.pending)) {
+          return jsonResponse(request, env, { error: 'عندك مبلغ بانتظار المراجعة لهذا الشهر بالفعل.' }, 409);
+        }
+        const reqAmt = body.amount !== undefined ? Number(body.amount) : remaining;
+        const amount = Math.round(Math.min(remaining, Number.isFinite(reqAmt) && reqAmt > 0 ? reqAmt : remaining) * 100) / 100;
+        if (amount <= 0) {
+          return jsonResponse(request, env, { error: 'المبلغ غير صالح.' }, 400);
+        }
+        const nowIso = new Date().toISOString();
+        const logId = 'p_' + Date.now() + '_w_' + Math.floor(Math.random() * 1000);
+        const note = String(body.note || '').trim().slice(0, 100);
+        logs.unshift({
+          id: logId,
+          amount,
+          date: nowIso.slice(0, 10),
+          note: note || 'تحويل Whish',
+          pending: true,
+          createdAt: nowIso,
+        });
+        const tot = Math.round(logs.reduce((acc, l) => acc + Number(l.amount || 0), 0) * 100) / 100;
+        record.payments = { ...(record.payments || {}), [key]: { paidAmount: tot, logs } };
+        record.notifications = [{
+          id: 'ntf_' + Date.now(),
+          type: 'whish_claim',
+          text: `أبلغ ${share.name} عن تحويل Whish بمبلغ ${amount} (الشهر ${mIdx + 1}) — بانتظار المراجعة`,
+          createdAt: nowIso,
+        }, ...(record.notifications || [])].slice(0, 40);
+        record.updatedAt = nowIso;
+        await env.JAMIYYA_KV.put(`jam:${jamId}`, JSON.stringify(record));
+        return jsonResponse(request, env, {
+          message: 'تم تسجيل دفعتك بانتظار مراجعة المدير.',
+          logId,
+          jamiyya: sanitizeForMember(record, token),
+        }, 201);
+      }
+
       // 9a. Admin: Send a Web Push notification to one member's phone (POST /api/jamiyya/:id/notify-member)
       if (subAction === 'notify-member' && request.method === 'POST') {
         const auth = await authorizeAdminAndCheckPlan(request, env, record);

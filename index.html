@@ -283,7 +283,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v6.11</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v6.12</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -2500,7 +2500,7 @@
           totalDue += p.due;
           if (Array.isArray(p.logs) && p.logs.length > 0) {
             p.logs.forEach(l => {
-              allLogs.push({ month: m + 1, date: l.date || '', amount: Number(l.amount || 0), note: l.note || '' });
+              allLogs.push({ month: m + 1, date: l.date || '', amount: Number(l.amount || 0), note: l.note || '', pending: Boolean(l.pending) });
             });
           } else if (p.paidAmount > 0 && p.status === 'paid') {
             allLogs.push({ month: m + 1, date: getMonthLabel(jam.startMonth, m), amount: p.paidAmount, note: 'مدفوع بالكامل' });
@@ -2542,10 +2542,17 @@
           const wInfo = getPaymentInfo(jam, wIdx, share);
           const wRem = Math.max(0, Math.round((wInfo.remaining || 0) * 100) / 100);
           const whishNote = getWhishNoteCode(share);
+          const hasPendingClaim = wInfo.logs.some(l => l && l.pending);
           let waTellHtml = '';
           if (jam.organizerPhone) {
             const tellMsg = `السلام عليكم، أنا ${share.name}. حوّلت ${formatMoney(wRem > 0 ? wRem : totalRem, jam.currency)} عبر Whish Money إلى الرقم ${whishNumber} والملاحظة: ${whishNote}.`;
-            waTellHtml = `<a href="${escapeHtml(buildWhatsAppLink(jam.organizerPhone, tellMsg))}" target="_blank" rel="noopener noreferrer" class="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition">أرسلت التحويل — إبلاغ المدير على واتساب</a>`;
+            waTellHtml = `<a href="${escapeHtml(buildWhatsAppLink(jam.organizerPhone, tellMsg))}" target="_blank" rel="noopener noreferrer" class="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-extrabold transition">إبلاغ المدير على واتساب</a>`;
+          }
+          let claimHtml = '';
+          if (wRem <= 0.01) {
+            claimHtml = `<div class="text-[11px] font-extrabold text-emerald-800 text-center bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">ما بقي عليك شي لهذا الشهر ✓</div>`;
+          } else {
+            claimHtml = `<button type="button" data-whish-claim="${escapeHtml(share.id)}" ${hasPendingClaim ? 'disabled' : ''} class="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-extrabold transition">${hasPendingClaim ? `بانتظار مراجعة المدير — ${escapeHtml(formatMoney(wRem, jam.currency))}` : `أرسلت التحويل ✓ (${escapeHtml(formatMoney(wRem, jam.currency))})`}</button>`;
           }
           whishHtml = `
             <div class="rounded-xl border border-violet-200 bg-violet-50 p-3 space-y-2">
@@ -2566,8 +2573,9 @@
                 <button type="button" data-copy-whish="note" class="px-2.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-extrabold shrink-0 transition">نسخ الملاحظة</button>
               </div>
               <div class="text-[11px] font-extrabold text-violet-900">المطلوب منك هذا الشهر: <span class="num-font">${escapeHtml(formatMoney(wRem, jam.currency))}</span>${totalRem > 0.01 ? ` <span class="font-bold text-violet-700">• المتبقي كلياً: <span class="num-font">${escapeHtml(formatMoney(totalRem, jam.currency))}</span></span>` : ''}</div>
+              ${claimHtml}
               ${waTellHtml}
-              <div class="text-[10px] text-violet-700 leading-relaxed">الدفعة تنزل على حسابك بعد ما يوصلك التحويل ويتم التأكيد.</div>
+              <div class="text-[10px] text-violet-700 leading-relaxed">لما تضغط «أرسلت التحويل» تنزل الدفعة على حسابك فوراً بعلامة «بانتظار المراجعة». إذا التحويل ما وصلك للمدير، بيلغيها بضغطة.</div>
             </div>
           `;
         }
@@ -2580,6 +2588,7 @@
                   <span class="font-extrabold text-emerald-700 num-font">+${escapeHtml(formatMoney(l.amount, jam.currency))}</span>
                   <span class="text-slate-500 mr-1.5">الشهر ${l.month}</span>
                   ${l.note ? `<span class="text-slate-600 mr-1">• ${escapeHtml(l.note)}</span>` : ''}
+                  ${l.pending ? `<span class="inline-block text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 mr-1">بانتظار المراجعة</span>` : ''}
                 </div>
                 <span class="text-[11px] text-slate-400 num-font shrink-0">${escapeHtml(l.date)}</span>
               </div>
@@ -2634,6 +2643,61 @@
           const share = jam.shares.find(s => s.id === shareId);
           if (copyWhishBtn.dataset.copyWhish === 'note') copyToClipboard(getWhishNoteCode(share), 'تم نسخ ملاحظة التحويل ✓');
           else copyToClipboard(String(jam.whishNumber || ''), 'تم نسخ رقم Whish Money ✓');
+          return;
+        }
+        const claimBtn = e.target.closest('[data-whish-claim]');
+        if (claimBtn) {
+          if (claimBtn.disabled) return;
+          const jam = getActiveJamiyya();
+          const shareId = claimBtn.dataset.whishClaim;
+          const share = jam.shares.find(s => s.id === shareId);
+          const mIdx = Number(jam.activeMonthIndex || 0);
+          const info = getPaymentInfo(jam, mIdx, share);
+          const amount = Math.max(0, Math.round((info.remaining || 0) * 100) / 100);
+          if (!share || amount <= 0) { showToast('ما في مبلغ متبقي عليك هذا الشهر'); return; }
+          if (info.logs.some(l => l && l.pending)) { showToast('عندك مبلغ بانتظار المراجعة لهذا الشهر بالفعل'); return; }
+          claimBtn.disabled = true;
+          claimBtn.textContent = 'جارٍ التسجيل...';
+          if (isOnlineMode()) {
+            const token = getMemberPushToken();
+            if (!token) {
+              claimBtn.disabled = false;
+              renderPersonalMemberCard(jam, getTotalMonths(jam));
+              showToast('افتح صفحتك من رابطك الخاص حتى تقدر تسجّل التحويل');
+              return;
+            }
+            try {
+              const res = await fetch(`${API_BASE_URL}/api/jamiyya/${encodeURIComponent(jam.id)}/whish-claim`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ m: token, shareId, amount })
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                showToast(data.error || 'تعذر تسجيل التحويل');
+                renderPersonalMemberCard(jam, getTotalMonths(jam));
+                return;
+              }
+              const idx = state.jamiyyas.findIndex(j => j.id === jam.id);
+              if (idx >= 0 && data.jamiyya) state.jamiyyas[idx] = data.jamiyya;
+              showToast('تم تسجيل دفعتك بانتظار مراجعة المدير ✓');
+              renderAll(false);
+              return;
+            } catch (err) {
+              showToast('تعذر الاتصال بالسيرفر');
+              renderPersonalMemberCard(jam, getTotalMonths(jam));
+              return;
+            }
+          }
+          // Local / demo mode
+          const key = `${mIdx}_${share.id}`;
+          const curInfo = getPaymentInfo(jam, mIdx, share);
+          const logs = curInfo.logs.slice();
+          logs.unshift({ id: 'p_' + Date.now() + '_w', amount, date: new Date().toISOString().slice(0, 10), note: 'تحويل Whish', pending: true });
+          const tot = Math.round(logs.reduce((acc, l) => acc + Number(l.amount || 0), 0) * 100) / 100;
+          jam.payments[key] = { paidAmount: tot, logs };
+          showToast('تم تسجيل دفعتك بانتظار مراجعة المدير ✓');
+          renderAll(false);
           return;
         }
         const btn = e.target.closest('#btnEnableMemberPush');
@@ -3102,13 +3166,19 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
               <div>
                 <span class="font-extrabold text-emerald-700 num-font">+ ${formatMoney(log.amount, jam.currency)}</span>
                 ${log.note ? `<span class="text-slate-600 mr-1.5">• ${escapeHtml(log.note)}</span>` : ''}
+                ${log.pending ? `<span class="inline-block text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 mr-1">بانتظار المراجعة</span>` : ''}
                 <div class="text-[11px] text-slate-400 num-font">${escapeHtml(log.date || '')}</div>
               </div>
-              ${!state.memberViewMode ? `
+              ${!state.memberViewMode ? (log.pending ? `
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-confirm-log="${escapeHtml(log.id)}" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold transition">تأكيد</button>
+                  <button type="button" data-del-log="${escapeHtml(log.id)}" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[11px] font-extrabold transition" title="إلغاء الدفعة إذا ما وصلك التحويل">إلغاء</button>
+                </div>
+              ` : `
                 <button type="button" data-del-log="${escapeHtml(log.id)}" class="p-1 rounded-lg hover:bg-rose-50 text-rose-500" title="حذف هذه الدفعة">
                   <i data-lucide="x" class="w-3.5 h-3.5"></i>
                 </button>
-              ` : ''}
+              `) : ''}
             </div>
           `).join('');
         }
@@ -3331,6 +3401,22 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
       });
 
       document.getElementById('payModalLogs').addEventListener('click', (e) => {
+        const confBtn = e.target.closest('[data-confirm-log]');
+        if (confBtn && !state.memberViewMode) {
+          const logId = confBtn.dataset.confirmLog;
+          const shareId = document.getElementById('payModalShareId').value;
+          const jam = getActiveJamiyya();
+          const key = `${jam.activeMonthIndex}_${shareId}`;
+          const rawC = jam.payments[key];
+          if (rawC && typeof rawC === 'object' && Array.isArray(rawC.logs)) {
+            const logC = rawC.logs.find(l => l && l.id === logId);
+            if (logC) { delete logC.pending; delete logC.createdAt; }
+            showToast('تم تأكيد الدفعة ✓');
+            renderAll(true);
+            openPaymentModal(shareId);
+          }
+          return;
+        }
         const delBtn = e.target.closest('[data-del-log]');
         if (!delBtn || state.memberViewMode) return;
         const logId = delBtn.dataset.delLog;

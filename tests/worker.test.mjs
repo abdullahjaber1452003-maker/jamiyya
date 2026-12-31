@@ -267,6 +267,31 @@ test('member push subscription and payment notification encrypt the payload end 
   assert.equal(notSub.json.reason, 'not_subscribed');
 });
 
+test('whish-claim records a pending payment for the right member only', async () => {
+  const { env, store } = makeEnv();
+  await register(env, '70000001', '1234', 'المالك');
+  const created = await createJam(env, '70000001');
+  const id = created.json.id;
+  const jam = JSON.parse(store.get(`jam:${id}`));
+  jam.whishNumber = '03123456';
+  store.set(`jam:${id}`, JSON.stringify(jam));
+  const share = jam.shares[0];
+
+  const bad = await call(env, `/api/jamiyya/${id}/whish-claim`, { method: 'POST', body: { m: 'wrong', shareId: share.id, amount: 5 } });
+  assert.equal(bad.status, 403);
+
+  const ok = await call(env, `/api/jamiyya/${id}/whish-claim`, { method: 'POST', body: { m: share.memberToken, shareId: share.id, amount: 5 } });
+  assert.equal(ok.status, 201);
+  const saved = JSON.parse(store.get(`jam:${id}`));
+  const pay = saved.payments[`0_${share.id}`];
+  assert.equal(pay.paidAmount, 5);
+  assert.equal(pay.logs[0].pending, true);
+  assert.equal(ok.json.jamiyya.shares[0].memberToken, undefined);
+
+  const dup = await call(env, `/api/jamiyya/${id}/whish-claim`, { method: 'POST', body: { m: share.memberToken, shareId: share.id, amount: 5 } });
+  assert.equal(dup.status, 409);
+});
+
 test('trial plan has a limit on the number of jamiyyas', async () => {
   const { env } = makeEnv();
   await register(env, '70000002', '1234', 'عضو تجربة');
