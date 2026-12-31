@@ -12,6 +12,10 @@ const TRIAL_DAYS = 30;
 const ALLOWED_CURRENCIES = ['$', 'ل.ل', '€', 'د.إ', 'ر.س'];
 const DEFAULT_USD_RATE = 90000;
 const PBKDF2_ITERATIONS = 100000;
+const BACKUP_PREFIX = 'backup:';
+const BACKUP_KEEP_DAYS = 14;
+const MAX_TRIAL_JAMIYYAS = 2;
+const MAX_PRO_JAMIYYAS = 20;
 
 function getCorsHeaders(request, env) {
   const origin = (request && request.headers && request.headers.get('Origin')) || '';
@@ -470,7 +474,58 @@ async function authorizeAdminAndCheckPlan(request, env, record) {
   return { ok: false, status: 403, error: 'غير مصرح — يرجى تسجيل الدخول كمدير.' };
 }
 
+async function createKvBackup(env, opts) {
+  const manual = Boolean(opts && opts.manual);
+  const entries = {};
+  let count = 0;
+  let cursor = undefined;
+  do {
+    const listed = await env.JAMIYYA_KV.list(cursor ? { cursor } : {});
+    for (const keyObj of (listed.keys || [])) {
+      const name = keyObj.name;
+      if (name.startsWith(BACKUP_PREFIX) || name.startsWith('rl:')) continue;
+      const val = await env.JAMIYYA_KV.get(name);
+      if (val !== null && val !== undefined) {
+        entries[name] = val;
+        count++;
+      }
+    }
+    cursor = listed.list_complete ? null : listed.cursor;
+  } while (cursor);
+  const iso = new Date().toISOString();
+  const key = BACKUP_PREFIX + iso.slice(0, 10);
+  await env.JAMIYYA_KV.put(key, JSON.stringify({ createdAt: iso, manual, count, entries }), {
+    expirationTtl: BACKUP_KEEP_DAYS * 86400,
+  });
+  return { key, createdAt: iso, count, manual };
+}
+
+async function listKvBackups(env) {
+  const listed = await env.JAMIYYA_KV.list({ prefix: BACKUP_PREFIX, limit: 1000 });
+  return (listed.keys || []).map(k => ({ key: k.name })).sort((a, b) => b.key.localeCompare(a.key));
+}
+
+async function restoreKvBackup(env, key) {
+  const raw = await env.JAMIYYA_KV.get(key);
+  if (!raw) return null;
+  const snap = JSON.parse(raw);
+  const entries = snap && typeof snap.entries === 'object' ? snap.entries : {};
+  let restored = 0;
+  for (const name of Object.keys(entries)) {
+    if (name.startsWith(BACKUP_PREFIX)) continue;
+    await env.JAMIYYA_KV.put(name, entries[name]);
+    restored++;
+  }
+  return { restored, backupCreatedAt: snap.createdAt || null };
+}
+
 export default {
+  async scheduled(event, env, ctx) {
+    const run = createKvBackup(env, { manual: false });
+    if (ctx && ctx.waitUntil) ctx.waitUntil(run);
+    await run;
+  },
+
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: getCorsHeaders(request, env) });
@@ -855,6 +910,45 @@ export default {
         });
       }
 
+      // 5d. Super Admin: Cloud Backups (manual now / list / restore)
+      if (path === '/api/superadmin/backup-now' && request.method === 'POST') {
+        const owner = await verifyOwnerHeaders(request, env);
+        if (!owner || !isSuperAdminPhone(owner.phone, env)) {
+          return jsonResponse(request, env, { error: 'صلاحية خاصة بصاحب التطبيق فقط.' }, 403);
+        }
+        const info = await createKvBackup(env, { manual: true });
+        return jsonResponse(request, env, { message: 'تم إنشاء النسخة الاحتياطية السحابية ✓', backup: info }, 201);
+      }
+
+      if (path === '/api/superadmin/backups' && request.method === 'GET') {
+        const owner = await verifyOwnerHeaders(request, env);
+        if (!owner || !isSuperAdminPhone(owner.phone, env)) {
+          return jsonResponse(request, env, { error: 'صلاحية خاصة بصاحب التطبيق فقط.' }, 403);
+        }
+        return jsonResponse(request, env, { backups: await listKvBackups(env) });
+      }
+
+      if (path === '/api/superadmin/restore-backup' && request.method === 'POST') {
+        const owner = await verifyOwnerHeaders(request, env);
+        if (!owner || !isSuperAdminPhone(owner.phone, env)) {
+          return jsonResponse(request, env, { error: 'صلاحية خاصة بصاحب التطبيق فقط.' }, 403);
+        }
+        const body = await request.json().catch(() => ({}));
+        const key = String(body.key || '').trim();
+        if (!key.startsWith(BACKUP_PREFIX) || key.includes('/') || key.length > 64) {
+          return jsonResponse(request, env, { error: 'اسم النسخة غير صالح.' }, 400);
+        }
+        const result = await restoreKvBackup(env, key);
+        if (!result) {
+          return jsonResponse(request, env, { error: 'النسخة الاحتياطية غير موجودة.' }, 404);
+        }
+        return jsonResponse(request, env, {
+          message: `تمت استعادة ${result.restored} عنصر من النسخة الاحتياطية ✓`,
+          restored: result.restored,
+          backupCreatedAt: result.backupCreatedAt,
+        });
+      }
+
       // 6. Create new Jam'iyya
       if (path === '/api/jamiyya' && request.method === 'POST') {
         const body = await request.json();
@@ -864,6 +958,17 @@ export default {
             error: 'انتهت الفترة التجريبية أو الاشتراك. يرجى تجديد باقة Pro لإنشاء جمعية جديدة.',
             code: 'SUBSCRIPTION_EXPIRED',
           }, 402);
+        }
+        if (owner) {
+          const sub = getSubscriptionStatus(owner, env);
+          const maxJ = (sub.isSuperAdmin || sub.plan === 'lifetime_pro') ? MAX_PRO_JAMIYYAS : (sub.plan === 'trial' ? MAX_TRIAL_JAMIYYAS : MAX_PRO_JAMIYYAS);
+          if ((owner.jamiyyaIds || []).length >= maxJ) {
+            return jsonResponse(request, env, {
+              error: `وصلت للحد الأقصى (${maxJ} جمعيات) المتاح لباقتك الحالية. جدّد باقة Pro لعدد أكبر.`,
+              code: 'PLAN_LIMIT_REACHED',
+              limit: maxJ,
+            }, 403);
+          }
         }
         const pin = String(body.adminPin || request.headers.get('X-Owner-Pin') || '').trim();
         if (!owner && pin.length < 4) {

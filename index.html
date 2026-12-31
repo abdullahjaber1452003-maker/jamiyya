@@ -207,7 +207,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">جمعيتي</h1>
               <span id="syncModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">محلي</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v6.2</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 num-font">v6.3</span>
             </div>
             <p class="hidden sm:block text-[11px] text-slate-500 leading-tight">إدارة الجمعيات الشهرية بوضوح</p>
           </div>
@@ -594,6 +594,14 @@
             <span>استيراد نسخة (JSON)</span>
             <input id="inputImportJson" type="file" accept="application/json,.json" class="hidden" />
           </label>
+          <button id="btnExportCsv" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs sm:text-sm font-bold transition">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            <span>تقرير الجمعية (CSV)</span>
+          </button>
+          <button id="btnPrintReport" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-bold transition">
+            <i data-lucide="printer" class="w-4 h-4"></i>
+            <span>طباعة / حفظ PDF</span>
+          </button>
           <button id="btnDeleteJamiyya" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-bold transition mr-auto">
             <i data-lucide="trash-2" class="w-4 h-4"></i>
             <span>حذف هذه الجمعية</span>
@@ -3331,6 +3339,66 @@ if (info.overpaid > 0) { document.getElementById('payModalRemLabel').textContent
         }
         closeModal('modalShare');
         renderAll(true);
+      });
+
+      document.getElementById('btnExportCsv').addEventListener('click', () => {
+        const jam = getActiveJamiyya();
+        const tm = getTotalMonths(jam);
+        const rows = [['الاسم', 'الهاتف', 'الشهر', 'المستحق', 'المدفوع', 'المتبقي', 'الحالة']];
+        jam.shares.forEach(s => {
+          for (let m = 0; m < tm; m++) {
+            const p = getPaymentInfo(jam, m, s);
+            const statusTxt = p.status === 'paid' ? 'مدفوع' : (p.status === 'partial' ? 'جزئي' : 'غير مدفوع');
+            rows.push([s.name || '', s.phone || '', getMonthLabel(jam.startMonth, m), p.due, p.paidAmount, p.remaining, statusTxt]);
+          }
+        });
+        const csv = '\uFEFF' + rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `jamiyya-report-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`تم تصدير تقرير الجمعية (${rows.length - 1} سطر) ✓`);
+      });
+
+      document.getElementById('btnPrintReport').addEventListener('click', () => {
+        const jam = getActiveJamiyya();
+        const tm = getTotalMonths(jam);
+        const memberRows = jam.shares.map(s => {
+          let due = 0, paid = 0;
+          for (let m = 0; m < tm; m++) { const p = getPaymentInfo(jam, m, s); due += p.due; paid += p.paidAmount; }
+          due = Math.round(due * 100) / 100;
+          paid = Math.round(paid * 100) / 100;
+          return { s, due, paid, rem: Math.max(0, Math.round((due - paid) * 100) / 100) };
+        });
+        const monthRows = [];
+        for (let m = 0; m < tm; m++) {
+          let due = 0, paid = 0;
+          jam.shares.forEach(s => { const p = getPaymentInfo(jam, m, s); due += p.due; paid += p.paidAmount; });
+          due = Math.round(due * 100) / 100;
+          paid = Math.round(paid * 100) / 100;
+          const tot = Math.round(due * 100) / 100;
+          monthRows.push({ label: getMonthLabel(jam.startMonth, m), due: tot, paid, rem: Math.max(0, Math.round((due - paid) * 100) / 100) });
+        }
+        const w = window.open('', '_blank');
+        if (!w) { showToast('يرجى السماح بالنوافذ المنبثقة لطباعة التقرير'); return; }
+        const money = v => escapeHtml(formatMoney(v, jam.currency));
+        const html = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير ' + escapeHtml(jam.name) + '</title><style>body{font-family:Tahoma,Arial,sans-serif;padding:24px;color:#0f172a}h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:20px 0 8px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #cbd5e1;padding:6px;text-align:right}th{background:#f1f5f9}.muted{color:#64748b;font-size:12px}.btn{margin-top:16px;padding:8px 16px;border:0;border-radius:8px;background:#059669;color:#fff;font-weight:bold;cursor:pointer}@media print{.btn{display:none}}</style></head><body>'
+          + '<h1>تقرير جمعية ' + escapeHtml(jam.name) + '</h1>'
+          + '<div class="muted">قيمة السهم: ' + money(jam.shareAmount) + ' — عدد الأشهر: ' + tm + ' — تاريخ التقرير: ' + escapeHtml(new Date().toLocaleDateString('ar-LB')) + '</div>'
+          + '<h2>ملخص الأعضاء</h2><table><thead><tr><th>الاسم</th><th>الهاتف</th><th>إجمالي المستحق</th><th>إجمالي المدفوع</th><th>المتبقي</th></tr></thead><tbody>'
+          + memberRows.map(r => '<tr><td>' + escapeHtml(r.s.name || '') + '</td><td>' + escapeHtml(r.s.phone || '') + '</td><td>' + money(r.due) + '</td><td>' + money(r.paid) + '</td><td>' + money(r.rem) + '</td></tr>').join('')
+          + '</tbody></table>'
+          + '<h2>التحصيل الشهري</h2><table><thead><tr><th>الشهر</th><th>المستحق</th><th>المحصّل</th><th>المتبقي</th></tr></thead><tbody>'
+          + monthRows.map(r => '<tr><td>' + escapeHtml(r.label) + '</td><td>' + money(r.due) + '</td><td>' + money(r.paid) + '</td><td>' + money(r.rem) + '</td></tr>').join('')
+          + '</tbody></table><button class="btn" onclick="window.print()">طباعة / حفظ PDF</button></body></html>';
+        w.document.open();
+        w.document.write(html);
+        w.document.close();
       });
 
       document.getElementById('btnExportJson').addEventListener('click', () => {

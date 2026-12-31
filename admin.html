@@ -160,6 +160,10 @@
             <button type="button" data-filter="lifetime_pro" class="u-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">Pro دائم</button>
           </div>
           <div class="flex items-center gap-2 w-full md:w-auto">
+            <button id="btnBackupNow" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold shrink-0 transition">
+              <i data-lucide="database-backup" class="w-4 h-4"></i>
+              <span>نسخة احتياطية سحابية</span>
+            </button>
             <button id="btnExportUsers" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold shrink-0 transition">
               <i data-lucide="download" class="w-4 h-4"></i>
               <span>تصدير CSV</span>
@@ -619,6 +623,21 @@
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
         showToast(`تم تصدير ${state.users.length} مستخدم ✓`);
+      });
+
+      document.getElementById('btnBackupNow').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        try {
+          const res = await fetch(`${API_BASE_URL}/api/superadmin/backup-now`, { method: 'POST', headers: authHeaders() });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'تعذر إنشاء النسخة الاحتياطية');
+          showToast(`${data.message} (${(data.backup && data.backup.count) || 0} عنصر)`);
+        } catch (err) {
+          showToast(err.message);
+        } finally {
+          btn.disabled = false;
+        }
       });
 
       document.getElementById('codesList').addEventListener('click', async (e) => {
